@@ -1,0 +1,21 @@
+import type { MetricValue, RunSummary } from "./api/client";
+
+export const fmt = (v: number | null | undefined, digits = 3) => (v == null ? "—" : v.toFixed(digits));
+
+export const fmtMs = (ms: number | null | undefined) => {
+  if (ms == null) return "—";
+  if (ms >= 10_000) return `${(ms / 1000).toFixed(1)} s`;
+  if (ms >= 1000) return `${(ms / 1000).toFixed(2)} s`;
+  return `${ms.toFixed(ms < 10 ? 2 : 0)} ms`;
+};
+
+export const fmtCi = (m: MetricValue | null | undefined) =>
+  m == null ? "—" : m.ci_low == null ? fmt(m.value) : `${fmt(m.value)} [${fmt(m.ci_low)}, ${fmt(m.ci_high)}]`;
+
+/** "dense · embeddinggemma-2 image d768" style first-stage label. */
+export const firstStage = (r: RunSummary) =>
+  r.retriever === "dense" ? `${r.embedder ?? "dense"} ${r.mode ?? ""} d${r.dim ?? "?"}` : `${r.retriever} ${r.mode ?? ""}`;
+
+export const rerankLabel = (r: RunSummary) => (r.reranker ? `${r.reranker}${r.reranker_mode ? ` (${r.reranker_mode})` : ""}` : "none");
+
+export const shortDataset = (slug: string | null | undefined) => (slug ?? "?").replace(/^vidore_v3_/, "");

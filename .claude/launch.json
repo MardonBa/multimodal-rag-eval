@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mmrag-serve",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--directory", "/Users/bayanmardon/code/personal-projects/multimodal-rag-eval", "mmrag", "serve", "--port", "8765"],
+      "port": 8765
+    }
+  ]
+}

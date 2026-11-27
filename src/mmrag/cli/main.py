@@ -18,6 +18,7 @@ from mmrag.cli import (
     run_cmd,
     runs_cmd,
     score_cmd,
+    serve_cmd,
 )
 from mmrag.cli import db as db_cli
 from mmrag.cli.doctor import doctor
@@ -42,6 +43,8 @@ app.add_typer(export_cmd.app, name="export")
 app.add_typer(bundle_cmd.app, name="bundle")
 app.add_typer(report_cmd.app, name="report")
 app.command()(doctor)
+app.command("serve")(serve_cmd.serve)
+app.command("api-schema")(serve_cmd.api_schema)
 
 
 def _version(value: bool) -> None:

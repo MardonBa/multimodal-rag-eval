@@ -386,6 +386,8 @@ flowchart LR
 | **2d. WS-K / WS-L / WS-M** | Breadth (table above) | Step 0 only. Results land in runs the UI already shows |
 | **3. Annotation set** | ≥ 50 hand-labeled queries with region gold, then scored with the Phase 1 pipelines | WS-J. **A person has to do the labeling**: at ~2–4 min a query, about 2–3 hours |
 
+> **Status (2026-11-27):** Step 0 done (local git only; GitHub and CI deferred by the user). The read-only half of the UI track is up: `mmrag serve` serves `/api/meta`, `/api/experiments`, `/api/runs`, `/api/runs/{id}`, `/api/runs/{id}/queries[/{query_id}]`, `/api/blobs/{sha256}` (with `?w=` thumbnails) and `/api/report.md`, plus a dashboard, run browser and per-query results view with gold-box overlays (`web/`). With one builder, the read routes were implemented directly against the DB instead of a mock first; `web/openapi.json` is still the frozen contract (a unit test fails on drift), and Prism mocking remains the plan for when the UI and API are built in parallel. Not started: dataset browsing, run compare, structured report JSON, bundles, playground, annotation.
+
 ### 6.2 API contract (Step 1)
 
 All routes under `/api`, JSON unless noted. The frontend is served from `/` by the same process (§4 runtime layout). Read-only routes come first, since the dashboard and run browser need nothing else.

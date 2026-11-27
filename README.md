@@ -47,6 +47,24 @@ Anything that needs a missing key is skipped with a message.
 > **macOS:** Docker has no GPU access, so local models run on the host (MPS). Only Postgres runs
 > in Docker.
 
+## Web UI
+
+```bash
+uv run mmrag serve            # http://localhost:8765
+```
+
+Browse runs and the results dashboard: per-dataset nDCG@10 with confidence intervals, each run's worst queries first, and every query's retrieved and reranked pages with gold boxes drawn on them. The built UI ships in the package (`src/mmrag/api/static/`), so Node isn't needed to use it. The API is documented at `/docs`; its contract is `web/openapi.json`.
+
+To work on the frontend (needs Node 20+):
+
+```bash
+cd web && npm install
+npm run dev                   # Vite on :5173, proxies /api to `mmrag serve` on :8765
+npm run build                 # writes src/mmrag/api/static/
+```
+
+After changing the API, run `uv run mmrag api-schema` and `npm run gen:api` so the checked-in schema and the TypeScript types match (a unit test fails otherwise).
+
 ## Development
 
 ```bash
