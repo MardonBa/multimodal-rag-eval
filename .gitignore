@@ -13,3 +13,4 @@ build/
 .hypothesis/
 node_modules/
 web/dist/
+*.tsbuildinfo
