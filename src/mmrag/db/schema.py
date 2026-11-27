@@ -21,6 +21,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Computed,
     DateTime,
     Double,
     ForeignKey,
@@ -37,7 +38,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -163,6 +164,13 @@ page = Table(
     Column("text_source", Text, nullable=True),
     Column("text_extractor", Text, nullable=True),
     Column("text_extractor_version", Text, nullable=True),
+    # Parsed canonical text for page lookup in the annotation UI (migration 0002); not used by
+    # any benchmark retriever (BM25 is bm25s, DESIGN.md §4).
+    Column(
+        "text_tsv",
+        TSVECTOR,
+        Computed("to_tsvector('english', coalesce(canonical_text, ''))", persisted=True),
+    ),
     _jsonb("metadata"),
     UniqueConstraint("document_id", "page_no"),
     CheckConstraint("page_no >= 1", name="page_no_1_based"),
@@ -170,6 +178,7 @@ page = Table(
     CheckConstraint(
         "canonical_text IS NOT NULL OR image_blob_hash IS NOT NULL", name="has_content"
     ),
+    Index("ix_page_text_tsv", "text_tsv", postgresql_using="gin"),
 )
 
 element = Table(

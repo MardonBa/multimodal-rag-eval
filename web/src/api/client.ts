@@ -64,3 +64,46 @@ export const useQueryResults = (runId: number, queryId: number) =>
     queryKey: ["query-results", runId, queryId],
     queryFn: () => get<QueryResults>(`/api/runs/${runId}/queries/${queryId}`),
   });
+
+// ---------------------------------------------------------------- annotation
+
+export type DatasetSummary = Schemas["DatasetSummary"];
+export type QuerySetSummary = Schemas["QuerySetSummary"];
+export type QuerySetDetail = Schemas["QuerySetDetail"];
+export type AnnotatedQuery = Schemas["AnnotatedQuery"];
+export type EvidenceIn = Schemas["EvidenceIn"];
+export type EvidenceOut = Schemas["EvidenceOut"];
+export type PageHit = Schemas["PageHit"];
+export type PageDetail = Schemas["PageDetail"];
+export type ExportResult = Schemas["ExportResult"];
+
+export async function send<T>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, json?.error?.code ?? "http_error", json?.error?.message ?? res.statusText);
+  return json as T;
+}
+
+export const useDatasets = () => useQuery({ queryKey: ["datasets"], queryFn: () => get<DatasetSummary[]>("/api/datasets") });
+
+export const useQuerySet = (id: number) =>
+  useQuery({ queryKey: ["query-set", id], queryFn: () => get<QuerySetDetail>(`/api/annotation/query-sets/${id}`) });
+
+export const usePageSearch = (dataset: string | undefined, q: string) =>
+  useQuery({
+    queryKey: ["page-search", dataset, q],
+    queryFn: () => get<PageHit[]>(`/api/datasets/${dataset}/pages/search`, { q, limit: 24 }),
+    enabled: !!dataset && q.trim().length > 0,
+  });
+
+export const usePage = (dataset: string | undefined, document: string | undefined, pageNo: number | undefined) =>
+  useQuery({
+    queryKey: ["page", dataset, document, pageNo],
+    queryFn: () => get<PageDetail>(`/api/datasets/${dataset}/pages/${encodeURIComponent(document!)}/${pageNo}`),
+    enabled: !!dataset && !!document && !!pageNo,
+    retry: false,
+  });

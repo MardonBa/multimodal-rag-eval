@@ -10,6 +10,7 @@ export function Layout() {
         <nav>
           <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/runs">Runs</NavLink>
+          <NavLink to="/annotate">Annotate</NavLink>
         </nav>
         <span className="meta">
           {meta.data ? `v${meta.data.version} · ${meta.data.device} · ${meta.data.hardware}` : meta.isError ? "API unreachable" : ""}

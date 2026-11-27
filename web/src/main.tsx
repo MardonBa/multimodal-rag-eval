@@ -7,6 +7,8 @@ import "./styles.css";
 import { DashboardView } from "./views/DashboardView";
 import { RunView } from "./views/RunView";
 import { RunsView } from "./views/RunsView";
+import { AnnotateSetView } from "./views/AnnotateSetView";
+import { AnnotateView } from "./views/AnnotateView";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 60_000, refetchOnWindowFocus: false, retry: 1 } },
@@ -21,6 +23,9 @@ const router = createBrowserRouter([
       { path: "/runs", element: <RunsView /> },
       { path: "/runs/:runId", element: <RunView /> },
       { path: "/runs/:runId/queries/:queryId", element: <RunView /> },
+      { path: "/annotate", element: <AnnotateView /> },
+      { path: "/annotate/:setId", element: <AnnotateSetView /> },
+      { path: "/annotate/:setId/q/:queryId", element: <AnnotateSetView /> },
       { path: "*", element: <div className="empty">Page not found.</div> },
     ],
   },

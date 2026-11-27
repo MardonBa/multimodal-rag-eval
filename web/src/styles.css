@@ -142,3 +142,65 @@ td.wrap { white-space: normal; }
   .split, .modal { grid-template-columns: 1fr; }
   main { padding: 16px; }
 }
+
+/* ---------------------------------------------------------------- controls */
+button {
+  font: inherit; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--surface-2); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, #000); }
+button.icon { padding: 2px 9px; font-size: 16px; line-height: 1.2; }
+button.link { border: 0; background: none; color: var(--accent); padding: 0 0 0 6px; font-size: 11px; }
+input:not([type]), input[type="text"], textarea {
+  font: inherit; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; width: 100%;
+}
+textarea { resize: vertical; font-size: 15px; }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.field { display: grid; gap: 4px; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+.field select, .field input { color: var(--text); font-size: 14px; }
+.error-inline { color: var(--bad); font-size: 13px; margin: 4px 0 8px; }
+.card.error { border-color: var(--bad); }
+
+/* ---------------------------------------------------------------- annotation */
+.annotate { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.annotate .query-list { max-height: calc(100vh - 210px); }
+.annotate .query-list .score { width: 30px; font-size: 12px; }
+.workbench { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.evidence-list { display: grid; gap: 6px; }
+.evidence {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-size: 13px;
+}
+.evidence.active { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 10%, transparent); }
+.evidence select { padding: 3px 4px; font-size: 12px; }
+.evidence .toolbar { flex-wrap: nowrap; flex: none; }
+.evidence > div:first-child { white-space: nowrap; }
+.hits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 60vh; overflow: auto; }
+.hit { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; cursor: pointer; background: var(--surface); }
+.hit:hover { border-color: var(--accent); }
+.hit.active { box-shadow: 0 0 0 2px var(--accent); }
+.hit.in-evidence { border-color: var(--gold); }
+.hit .foot { padding: 4px 6px 0; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snippet-sm { padding: 2px 6px 6px; font-size: 11px; color: var(--muted); line-height: 1.35; max-height: 4.1em; overflow: hidden; }
+.box-canvas { cursor: crosshair; user-select: none; touch-action: none; }
+.box-canvas img { pointer-events: none; }
+.box { position: absolute; line-height: 1; }
+.box.gold { border: 2px solid var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.box.draft { border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.box.ref { border: 2px dashed var(--muted); }
+.box button {
+  position: absolute; top: -11px; right: -11px; width: 20px; height: 20px; padding: 0; border-radius: 50%;
+  font-size: 13px; line-height: 18px; background: var(--surface); border: 1px solid var(--gold); cursor: pointer;
+}
+.page-text {
+  white-space: pre-wrap; font-family: var(--mono); font-size: 12px; line-height: 1.5; max-height: 50vh; overflow: auto;
+  background: var(--surface-2); padding: 10px; border-radius: 6px; margin: 0; user-select: text;
+}
+
+@media (max-width: 1100px) {
+  .workbench, .annotate { grid-template-columns: 1fr; }
+}

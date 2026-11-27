@@ -6,6 +6,7 @@ import typer
 
 import mmrag
 from mmrag.cli import (
+    annotate_cmd,
     bundle_cmd,
     caption_cmd,
     chunk_cmd,
@@ -42,6 +43,7 @@ app.add_typer(runs_cmd.app, name="runs")
 app.add_typer(export_cmd.app, name="export")
 app.add_typer(bundle_cmd.app, name="bundle")
 app.add_typer(report_cmd.app, name="report")
+app.add_typer(annotate_cmd.app, name="annotate")
 app.command()(doctor)
 app.command("serve")(serve_cmd.serve)
 app.command("api-schema")(serve_cmd.api_schema)

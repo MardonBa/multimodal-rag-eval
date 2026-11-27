@@ -4,6 +4,109 @@
  */
 
 export interface paths {
+    "/api/annotation/queries/{query_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Query */
+        delete: operations["remove_query_api_annotation_queries__query_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Query */
+        patch: operations["patch_query_api_annotation_queries__query_id__patch"];
+        trace?: never;
+    };
+    "/api/annotation/queries/{query_id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Evidence */
+        put: operations["put_evidence_api_annotation_queries__query_id__evidence_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/annotation/query-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Set */
+        post: operations["create_set_api_annotation_query_sets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/annotation/query-sets/{query_set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Set */
+        get: operations["get_set_api_annotation_query_sets__query_set_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/annotation/query-sets/{query_set_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export */
+        post: operations["export_api_annotation_query_sets__query_set_id__export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/annotation/query-sets/{query_set_id}/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Query */
+        post: operations["add_query_api_annotation_query_sets__query_set_id__queries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/blobs/{digest}": {
         parameters: {
             query?: never;
@@ -13,6 +116,57 @@ export interface paths {
         };
         /** Blob */
         get: operations["blob_api_blobs__digest__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datasets */
+        get: operations["datasets_api_datasets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{slug}/pages/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page Search */
+        get: operations["page_search_api_datasets__slug__pages_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{slug}/pages/{document}/{page_no}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page */
+        get: operations["page_api_datasets__slug__pages__document___page_no__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -144,6 +298,41 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnnotatedQuery */
+        AnnotatedQuery: {
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceOut"][];
+            /** External Id */
+            external_id: string;
+            /** Id */
+            id: number;
+            /** Reference Answer */
+            reference_answer: string | null;
+            /** Tags */
+            tags: string[];
+            /** Text */
+            text: string | null;
+        };
+        /** Created */
+        Created: {
+            /** Id */
+            id: number;
+        };
+        /** DatasetSummary */
+        DatasetSummary: {
+            /** Documents */
+            documents: number;
+            /** Name */
+            name: string;
+            /** Pages */
+            pages: number;
+            /** Query Sets */
+            query_sets: components["schemas"]["QuerySetSummary"][];
+            /** Slug */
+            slug: string;
+            /** Version */
+            version: string;
+        };
         /** ErrorBody */
         ErrorBody: {
             /** Code */
@@ -157,6 +346,45 @@ export interface components {
         ErrorEnvelope: {
             error: components["schemas"]["ErrorBody"];
         };
+        /** EvidenceIn */
+        EvidenceIn: {
+            /** Bboxes */
+            bboxes?: number[][] | null;
+            /** Char End */
+            char_end?: number | null;
+            /** Char Start */
+            char_start?: number | null;
+            /** Document */
+            document: string;
+            /**
+             * Grade
+             * @default 1
+             */
+            grade: number;
+            /** Note */
+            note?: string | null;
+            /** Page No */
+            page_no: number;
+        };
+        /** EvidenceOut */
+        EvidenceOut: {
+            /** Annotator */
+            annotator: string | null;
+            /** Grade */
+            grade: number;
+            locator: components["schemas"]["Locator"];
+            /** Note */
+            note: string | null;
+            /** Page Image Blob */
+            page_image_blob: string | null;
+        };
+        /** EvidencePut */
+        EvidencePut: {
+            /** Annotator */
+            annotator?: string | null;
+            /** Items */
+            items: components["schemas"]["EvidenceIn"][];
+        };
         /** Experiment */
         Experiment: {
             /** Complete */
@@ -167,6 +395,23 @@ export interface components {
             name: string;
             /** Runs */
             runs: number;
+        };
+        /** ExportResult */
+        ExportResult: {
+            /** Errors */
+            errors: string[];
+            /** Pages */
+            pages: number;
+            /** Path */
+            path: string;
+            /** Qrels */
+            qrels: number;
+            /** Queries */
+            queries: number;
+            /** Valid */
+            valid: boolean;
+            /** Warnings */
+            warnings: string[];
         };
         /** GoldItem */
         GoldItem: {
@@ -222,6 +467,63 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** PageDetail */
+        PageDetail: {
+            /** Corpus Id */
+            corpus_id: string;
+            /** Document */
+            document: string;
+            /** Height Px */
+            height_px: number | null;
+            /** Image Blob */
+            image_blob: string | null;
+            /** Page Count */
+            page_count: number | null;
+            /** Page No */
+            page_no: number;
+            /** Text */
+            text: string | null;
+            /** Width Px */
+            width_px: number | null;
+        };
+        /** PageHit */
+        PageHit: {
+            /** Corpus Id */
+            corpus_id: string;
+            /** Document */
+            document: string;
+            /** Image Blob */
+            image_blob: string | null;
+            /** Page No */
+            page_no: number;
+            /** Rank */
+            rank: number;
+            /** Snippet */
+            snippet: string;
+        };
+        /** QueryCreate */
+        QueryCreate: {
+            /** Language */
+            language?: string | null;
+            /** Reference Answer */
+            reference_answer?: string | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
+            /** Text */
+            text: string;
+        };
+        /** QueryPatch */
+        QueryPatch: {
+            /** Reference Answer */
+            reference_answer?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+            /** Text */
+            text?: string | null;
+        };
         /** QueryResults */
         QueryResults: {
             /** Gold */
@@ -260,6 +562,43 @@ export interface components {
             items: components["schemas"]["QueryScore"][];
             /** Total */
             total: number;
+        };
+        /** QuerySetCreate */
+        QuerySetCreate: {
+            /** Dataset */
+            dataset: string;
+            /** Guidelines Uri */
+            guidelines_uri?: string | null;
+            /** Slug */
+            slug: string;
+        };
+        /** QuerySetDetail */
+        QuerySetDetail: {
+            /** Queries */
+            queries: components["schemas"]["AnnotatedQuery"][];
+            summary: components["schemas"]["QuerySetSummary"];
+        };
+        /** QuerySetSummary */
+        QuerySetSummary: {
+            /** Dataset */
+            dataset: string;
+            /** Editable */
+            editable: boolean;
+            /** Id */
+            id: number;
+            /**
+             * Labeled
+             * @description Queries with at least one gold item.
+             */
+            labeled: number;
+            /** Queries */
+            queries: number;
+            /** Slug */
+            slug: string;
+            /** Source */
+            source: string;
+            /** Version */
+            version: string;
         };
         /** ResultChunk */
         ResultChunk: {
@@ -374,6 +713,11 @@ export interface components {
             /** Total P50 Ms */
             total_p50_ms: number | null;
         };
+        /** Saved */
+        Saved: {
+            /** Items */
+            items: number;
+        };
         /** StageTiming */
         StageTiming: {
             /** Mean Ms */
@@ -396,6 +740,365 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    remove_query_api_annotation_queries__query_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                query_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Saved"];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    patch_query_api_annotation_queries__query_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                query_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Saved"];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    put_evidence_api_annotation_queries__query_id__evidence_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                query_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidencePut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Saved"];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_set_api_annotation_query_sets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuerySetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_set_api_annotation_query_sets__query_set_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                query_set_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuerySetDetail"];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    export_api_annotation_query_sets__query_set_id__export_post: {
+        parameters: {
+            query?: {
+                gold_pages_only?: boolean;
+            };
+            header?: never;
+            path: {
+                query_set_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportResult"];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    add_query_api_annotation_query_sets__query_set_id__queries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                query_set_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     blob_api_blobs__digest__get: {
         parameters: {
             query?: {
@@ -419,6 +1122,165 @@ export interface operations {
                     "image/jpeg": unknown;
                     "image/png": unknown;
                     "image/webp": unknown;
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    datasets_api_datasets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetSummary"][];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    page_search_api_datasets__slug__pages_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageHit"][];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    page_api_datasets__slug__pages__document___page_no__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                document: string;
+                page_no: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDetail"];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Not found */
@@ -459,6 +1321,15 @@ export interface operations {
                     "application/json": components["schemas"]["Experiment"][];
                 };
             };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             /** @description Not found */
             404: {
                 headers: {
@@ -495,6 +1366,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Meta"];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Not found */
@@ -536,6 +1416,15 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Not found */
@@ -582,6 +1471,15 @@ export interface operations {
                     "application/json": components["schemas"]["RunList"];
                 };
             };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             /** @description Not found */
             404: {
                 headers: {
@@ -620,6 +1518,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Not found */
@@ -666,6 +1573,15 @@ export interface operations {
                     "application/json": components["schemas"]["QueryScoreList"];
                 };
             };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             /** @description Not found */
             404: {
                 headers: {
@@ -705,6 +1621,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueryResults"];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Not found */

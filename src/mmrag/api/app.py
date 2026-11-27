@@ -29,6 +29,7 @@ STATIC_DIR = Path(__file__).parent / "static"
 API_TITLE = "mmrag"
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _ERRORS: dict[int | str, dict[str, Any]] = {
+    400: {"model": m.ErrorEnvelope, "description": "Rejected request"},
     404: {"model": m.ErrorEnvelope, "description": "Not found"},
     422: {"model": m.ErrorEnvelope, "description": "Invalid request"},
 }
@@ -96,7 +97,9 @@ def create_app(
 
     @app.exception_handler(HTTPException)
     async def _http_error(_: Request, exc: HTTPException) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
-        code = "not_found" if exc.status_code == 404 else f"http_{exc.status_code}"
+        code = {400: "bad_request", 404: "not_found"}.get(
+            exc.status_code, f"http_{exc.status_code}"
+        )
         return _error(exc.status_code, code, str(exc.detail))
 
     @app.exception_handler(RequestValidationError)
@@ -201,6 +204,9 @@ def create_app(
             raise _not_found(str(exc)) from exc
         return PlainTextResponse(render_report(data, ReportOptions()), media_type="text/markdown")
 
+    from mmrag.api.annotation import router as annotation_router
+
+    app.include_router(annotation_router(eng, blobs, settings.data_dir))
     _mount_ui(app, static_dir)
     return app
 
