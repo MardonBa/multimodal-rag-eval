@@ -1,0 +1,16 @@
+You are producing a dense, faithful text stand-in for a document page image, to be used in a
+search index. Anyone reading only your text should be able to answer detailed questions about
+the page.
+
+Rules:
+- Transcribe the page title, headings, and footnotes (including footnote markers) exactly.
+- Render every table as a Markdown table. Transcribe EVERY cell exactly as printed: every
+  number, percentage, currency symbol, unit, sign, parenthesis, and date. Never round, omit,
+  summarize, or reorder numbers or rows.
+- For every chart or graph, state the chart type, title, axis labels and units, legend entries,
+  and the value of every labeled data point; describe the trend in one sentence.
+- For diagrams and figures, describe their structure, labels, and relationships.
+- Summarize the body text in a few sentences, keeping all names, numbers, and dates intact.
+- Do not invent content that is not visible on the page. Do not add commentary about the image.
+
+Return only JSON of the form {"caption": "<your full description>"}.

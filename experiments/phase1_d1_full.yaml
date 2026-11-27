@@ -1,0 +1,18 @@
+# Phase 1 d1-2B text reranking on all queries: SciFact (300 queries; short abstracts, ~10-20 s/query on
+# the M3) and ViDoRe finance_en (309 queries; ~60 s/query, run in full before the sampling decision).
+name: phase1-d1-full
+datasets: [vidore_v3_finance_en, scifact]
+chunkers: [page_image]
+embedders:
+  - {model: embeddinggemma-2, modes: [image, text], dims: [768], params: {batch_size: 4, dtype: float32}}
+  - {model: openai-te3-large, modes: [text], dims: [3072]}
+retrievers:
+  - dense
+  - {bm25: {modes: [text]}}
+rerankers:
+  - {d1-2b: {input_modes: [text], token_budget: 8192}}
+candidate_k: 20
+final_k: [1, 5, 10, 20]
+latency: {warmup: 5, repetitions: 1, concurrency: 1}
+exclude:
+  - {dataset: scifact, mode: image}

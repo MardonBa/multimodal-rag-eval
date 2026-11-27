@@ -1,0 +1,12 @@
+# Fake-component smoke matrix over the bundled tiny_mm fixture (no models, no keys).
+# Run it through the FakeResolver in tests; the real resolver needs `fake_*` components in M2.
+name: tiny-mm-fakes
+datasets: [tiny_mm]
+chunkers: [fake_page, fake_half]
+embedders:
+  - {model: fake-embedder, modes: [text], dims: [64, 32]}
+retrievers: [dense]
+rerankers: [none, fake-reranker]
+candidate_k: 20
+final_k: [1, 5, 10, 20]
+latency: {warmup: 2, repetitions: 2, concurrency: 1}

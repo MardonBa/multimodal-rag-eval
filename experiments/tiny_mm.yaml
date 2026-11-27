@@ -1,0 +1,20 @@
+# Real-model end-to-end run over the bundled tiny_mm fixture (M2 integration proof).
+name: tiny-mm
+datasets: [tiny_mm]
+chunkers:
+  - page_image
+  - {fixed_tokens: {size: 128, overlap: 16}}
+embedders:
+  - {model: embeddinggemma-2, modes: [image, text], dims: [768, 256]}
+retrievers: [dense, bm25]
+rerankers:
+  - none
+  - bge-reranker-v2-m3
+  - {d1-2b: {input_modes: [text, image], max_pixels: 589824}}  # image cap 768 x 768
+candidate_k: 20
+final_k: [1, 5, 10, 20]
+latency: {warmup: 2, repetitions: 2, concurrency: 1}
+exclude:
+  - {chunker: fixed_tokens, mode: image}
+  - {reranker: "!none", truncated: true}  # rerankers only on the native dim
+  - {reranker_mode: image, mode: text}  # image reranking only on the dense image first stage

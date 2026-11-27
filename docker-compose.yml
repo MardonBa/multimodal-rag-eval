@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.0-pg16
+    environment:
+      POSTGRES_USER: ${MMRAG_PG_USER:-mmrag}
+      POSTGRES_PASSWORD: ${MMRAG_PG_PASSWORD:-mmrag}
+      POSTGRES_DB: ${MMRAG_PG_DB:-mmrag}
+    ports:
+      # Non-default host port to avoid clashing with a locally installed Postgres.
+      - "${MMRAG_PG_PORT:-54329}:5432"
+    volumes:
+      - mmrag_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MMRAG_PG_USER:-mmrag} -d ${MMRAG_PG_DB:-mmrag}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  mmrag_pgdata:

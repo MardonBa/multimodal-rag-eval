@@ -1,0 +1,12 @@
+# Quickstart: a scored real-model run over the bundled tiny_mm fixture (30 pages, 12 queries).
+# EmbeddingGemma 2 on page images vs. OCR-free page text, BM25, and a bge cross-encoder rerank.
+name: quickstart
+datasets: [tiny_mm]
+chunkers: [page_image]
+embedders:
+  - {model: embeddinggemma-2, modes: [image, text], dims: [768]}
+retrievers: [dense, bm25]
+rerankers: [none, bge-reranker-v2-m3]
+candidate_k: 20
+final_k: [1, 5, 10]
+latency: {warmup: 2, repetitions: 1, concurrency: 1}

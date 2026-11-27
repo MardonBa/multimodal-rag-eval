@@ -1,0 +1,20 @@
+# Phase 1 d1-2B text reranking on ViDoRe V3 industrial and pharmaceuticals: a fixed 100-query sample
+# per dataset (seed 0, the same sample for every config). finance_en is in phase1_d1_full.yaml (its
+# full-query d1 runs were already done before the sampling decision). d1-2B via Transformers takes ~60 s/query on ViDoRe pages on the M3 (long
+# OCR text), so the full query sets would take ~2 days; CIs in the report reflect the smaller sample.
+# Lift is measured within each run (first stage vs reranked on the same queries).
+name: phase1-d1
+datasets: [vidore_v3_industrial, vidore_v3_pharmaceuticals]
+chunkers: [page_image]
+embedders:
+  - {model: embeddinggemma-2, modes: [image, text], dims: [768], params: {batch_size: 4, dtype: float32}}
+  - {model: openai-te3-large, modes: [text], dims: [3072]}
+retrievers:
+  - dense
+  - {bm25: {modes: [text]}}
+rerankers:
+  - {d1-2b: {input_modes: [text], token_budget: 8192}}  # padded tokens per forward; default 65,536 swaps on 24 GB
+candidate_k: 20
+final_k: [1, 5, 10, 20]
+latency: {warmup: 5, repetitions: 1, concurrency: 1}
+queries: {sample: 100, seed: 0}

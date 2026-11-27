@@ -1,0 +1,5 @@
+You are producing a text stand-in for a document page image, to be used in a search index.
+Write a brief description of this page in 2 to 4 sentences: what kind of page it is, its main
+topic, and the key entities, figures, or conclusions it presents. Do not invent content that is
+not visible on the page.
+Return only JSON of the form {"caption": "<your description>"}.

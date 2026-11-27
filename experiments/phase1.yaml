@@ -1,0 +1,32 @@
+# Phase 1 matrix (docs/IMPLEMENTATION.md WS-G). Configs that need a missing API key (openai-*,
+# jev) are skipped with a reason, and caption configs whose captions are incomplete are skipped
+# until `mmrag caption run` finishes; `mmrag run --dry-run` lists them.
+name: phase1-core
+datasets: [vidore_v3_finance_en, vidore_v3_industrial, vidore_v3_pharmaceuticals, scifact]
+chunkers:
+  - page_image
+  - {fixed_tokens: {size: 512, overlap: 64}}
+# Pin the Muse CLI revision used for the caption set: the CLI auto-updates (1.4.24 -> 1.4.25 on
+# 2026-11-21 15:16 local) and the revision is part of the caption config hash.
+captions: {kind: "cli:muse", prompt_version: dense_v1, params: {revision: "Muse Code 1.4.24 (1.4.24-R9131.1)"}}
+embedders:
+  - {model: embeddinggemma-2, modes: [image, text, caption], dims: [768, 512, 256, 128], params: {batch_size: 4, dtype: float32}}
+  - {model: openai-te3-large, modes: [text, caption], dims: [3072, 1024, 256]}
+retrievers:
+  - dense
+  - {bm25: {modes: [text, caption]}}
+rerankers:
+  - none
+  - jev
+  - bge-reranker-v2-m3
+# d1-2b runs live in phase1_d1.yaml (100-query sample per ViDoRe dataset) and
+# phase1_d1_scifact.yaml (all 300 SciFact queries): ~60 s/query on ViDoRe pages on the M3.
+candidate_k: 20
+final_k: [1, 5, 10, 20]
+latency: {warmup: 5, repetitions: 1, concurrency: 1}
+exclude:
+  - {chunker: fixed_tokens, mode: image}
+  - {dataset: scifact, mode: [image, caption]}
+  - {reranker: "!none", truncated: true}
+  - {reranker: "!none", chunker: fixed_tokens}
+  - {reranker: "!none", mode: caption}

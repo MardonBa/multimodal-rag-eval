@@ -1,0 +1,17 @@
+# Phase 1 latency protocol: 50-query sample, 3 repetitions after a 10-query warm-up.
+# d1-2b latency is in phase1_latency_d1.yaml (20-query sample; ~60 s/query on the M3).
+name: phase1-latency
+datasets: [vidore_v3_finance_en, vidore_v3_industrial, vidore_v3_pharmaceuticals]
+chunkers: [page_image]
+embedders:
+  - {model: embeddinggemma-2, modes: [image, text], dims: [768, 256], params: {batch_size: 4, dtype: float32}}
+retrievers:
+  - dense
+  - {bm25: {modes: [text]}}
+rerankers:
+  - none
+  - {bge-reranker-v2-m3: {input_modes: [text]}}
+candidate_k: 20
+final_k: [1, 5, 10, 20]
+latency: {warmup: 10, repetitions: 3, concurrency: 1}
+queries: {sample: 50, seed: 0}

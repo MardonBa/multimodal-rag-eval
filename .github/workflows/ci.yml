@@ -1,0 +1,56 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_USER: mmrag
+          POSTGRES_PASSWORD: mmrag
+          POSTGRES_DB: mmrag
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U mmrag -d mmrag"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      MMRAG_DATABASE_URL: postgresql+psycopg://mmrag:mmrag@localhost:54329/mmrag
+      MMRAG_REQUIRE_DB: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked --no-group local
+
+      - name: Lint
+        run: |
+          uv run ruff format --check src tests
+          uv run ruff check src tests
+
+      - name: Typecheck
+        run: uv run pyright
+
+      - name: Migrate + doctor
+        run: |
+          uv run mmrag db migrate
+          uv run mmrag doctor
+
+      - name: Unit + integration tests
+        run: uv run pytest -m "not model and not api"

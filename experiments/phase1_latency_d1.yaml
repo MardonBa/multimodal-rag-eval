@@ -1,0 +1,16 @@
+# Phase 1 latency protocol for d1-2B: 20-query sample (d1 is ~60 s/query on ViDoRe pages on the M3),
+# 3 repetitions after a 10-query warm-up. Same pipelines as phase1_latency.yaml.
+name: phase1-latency-d1
+datasets: [vidore_v3_finance_en, vidore_v3_industrial, vidore_v3_pharmaceuticals]
+chunkers: [page_image]
+embedders:
+  - {model: embeddinggemma-2, modes: [image, text], dims: [768, 256], params: {batch_size: 4, dtype: float32}}
+retrievers:
+  - dense
+  - {bm25: {modes: [text]}}
+rerankers:
+  - {d1-2b: {input_modes: [text], token_budget: 8192}}  # padded tokens per forward; default 65,536 swaps on 24 GB
+candidate_k: 20
+final_k: [1, 5, 10, 20]
+latency: {warmup: 10, repetitions: 3, concurrency: 1}
+queries: {sample: 20, seed: 0}

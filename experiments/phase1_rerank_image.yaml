@@ -1,0 +1,17 @@
+# Phase 1 image-mode reranking on a 60-query sample (d1-2b image is slow; see phase1.yaml for the
+# full matrix).
+name: phase1-rerank-image
+datasets: [vidore_v3_finance_en, vidore_v3_industrial, vidore_v3_pharmaceuticals]
+chunkers: [page_image]
+embedders:
+  - {model: embeddinggemma-2, modes: [image], dims: [768], params: {batch_size: 4, dtype: float32}}
+retrievers:
+  - dense
+  - {bm25: {modes: [text]}}
+rerankers:
+  - none
+  - {d1-2b: {input_modes: [image], max_pixels: 589824, token_budget: 8192}}  # 768 x 768
+candidate_k: 20
+final_k: [1, 5, 10, 20]
+latency: {warmup: 5, repetitions: 1, concurrency: 1}
+queries: {sample: 60, seed: 0}

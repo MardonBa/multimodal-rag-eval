@@ -1,0 +1,9 @@
+# The whole Phase 1 matrix in one command: `mmrag run experiments/phase1_all.yaml` (resumable;
+# `--dry-run` prints every member's plan). Each member runs in its own process, one at a time.
+suite:
+  - phase1.yaml               # all pipelines, no rerank + bge-reranker-v2-m3, all queries
+  - phase1_d1_full.yaml       # d1-2B text: finance_en + SciFact, all queries
+  - phase1_d1.yaml            # d1-2B text: industrial + pharmaceuticals, 100-query sample
+  - phase1_rerank_image.yaml  # d1-2B image mode, 60-query sample
+  - phase1_latency.yaml       # latency protocol, no rerank + bge, 50-query sample
+  - phase1_latency_d1.yaml    # latency protocol, d1-2B, 20-query sample
