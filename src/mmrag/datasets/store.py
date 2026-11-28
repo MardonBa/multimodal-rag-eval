@@ -25,8 +25,31 @@ def dataset_id_for(engine: Engine, slug: str, version: str | None = None) -> int
     return int(found)
 
 
-def query_set_id_for(engine: Engine, dataset_id: int) -> int:
-    """The dataset's default (first ingested) query set."""
+def query_set_id_for(engine: Engine, dataset_id: int, slug: str | None = None) -> int:
+    """The dataset's query set named `slug` (latest version), or its default (first ingested)."""
+    if slug is not None:
+        named = (
+            select(s.query_set.c.id)
+            .where(s.query_set.c.dataset_id == dataset_id, s.query_set.c.slug == slug)
+            .order_by(s.query_set.c.id.desc())
+            .limit(1)
+        )
+        with engine.connect() as conn:
+            found = conn.execute(named).scalar()
+            have = (
+                conn.execute(
+                    select(s.query_set.c.slug)
+                    .where(s.query_set.c.dataset_id == dataset_id)
+                    .order_by(s.query_set.c.id)
+                )
+                .scalars()
+                .all()
+            )
+        if found is None:
+            raise LookupError(
+                f"no query set {slug!r} (the dataset has: {', '.join(have)})"
+            )
+        return int(found)
     stmt = (
         select(s.query_set.c.id)
         .where(s.query_set.c.dataset_id == dataset_id)

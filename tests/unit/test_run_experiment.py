@@ -228,3 +228,23 @@ def test_truncated_exclude_rule_matches_boolean_axis() -> None:
     truncated = [s for s in specs if s.dim == 32]
     assert truncated and all(s.reranker.name == "none" for s in truncated)
     assert any(s.dim == 64 and s.reranker.name != "none" for s in specs)
+
+
+def test_query_set_changes_only_the_run_hash_and_shows_in_label_and_axes() -> None:
+    base = expand(exp())
+    hand = expand(exp(query_set="hand-v1"))
+    assert len(hand) == len(base)
+    for b, h in zip(base, hand, strict=True):
+        assert b.query_set is None and h.query_set == "hand-v1"
+        assert h.run_hash != b.run_hash
+        assert (h.chunk_set_hash, h.embedding_hash, h.lexical_hash, h.pipeline_hash) == (
+            b.chunk_set_hash, b.embedding_hash, b.lexical_hash, b.pipeline_hash
+        )  # fmt: skip
+        assert "query_set" not in b.axes and h.axes["query_set"] == "hand-v1"
+        assert h.label.startswith("tiny_mm/hand-v1 | ")
+    assert expand(exp(query_set="hand-v2"))[0].run_hash != hand[0].run_hash
+
+
+def test_query_set_must_be_a_string() -> None:
+    with pytest.raises(ExperimentError, match="query_set"):
+        exp(query_set=["a"])

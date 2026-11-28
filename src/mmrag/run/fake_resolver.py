@@ -170,8 +170,11 @@ class FakeResolver(PlanHasher):
             ).first()
             if row is None:
                 return None
-            qs = conn.execute(
-                select(s.query_set.c.id).where(s.query_set.c.dataset_id == row.id)
+            qs = conn.execute(  # the first (benchmark) set, like `query_set_id_for`
+                select(s.query_set.c.id)
+                .where(s.query_set.c.dataset_id == row.id)
+                .order_by(s.query_set.c.id)
+                .limit(1)
             ).scalar_one()
         return DatasetRef(slug, int(row.id), int(qs), str(row.version))
 

@@ -697,6 +697,8 @@ export interface components {
             /** Mode */
             mode: string | null;
             ndcg10: components["schemas"]["MetricValue"] | null;
+            /** Query Set */
+            query_set: string | null;
             /** Reranker */
             reranker: string | null;
             /** Reranker Mode */

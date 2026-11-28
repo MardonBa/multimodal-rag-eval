@@ -178,10 +178,12 @@ class RunSpec:
     skip_reason: str | None = None
     lexical_params: Mapping[str, Any] = field(default_factory=dict)
     queries: QuerySampling | None = None
+    query_set: str | None = None  # None = the dataset's benchmark query set
 
     @property
     def label(self) -> str:
-        parts = [self.dataset, self.chunker.name]
+        dataset = self.dataset if self.query_set is None else f"{self.dataset}/{self.query_set}"
+        parts = [dataset, self.chunker.name]
         if self.retriever == "dense" and self.embedder is not None:
             parts.append(f"{self.embedder.model}/{self.mode}/d{self.dim or 'native'}")
         else:
@@ -195,7 +197,7 @@ class RunSpec:
 
     @property
     def axes(self) -> dict[str, Any]:
-        return {
+        axes: dict[str, Any] = {
             "dataset": self.dataset,
             "chunker": self.chunker.name,
             "retriever": self.retriever,
@@ -206,6 +208,9 @@ class RunSpec:
             "reranker_mode": self.reranker_mode,
             "truncated": self.truncated,
         }
+        if self.query_set is not None:  # benchmark-set runs keep their original axes
+            axes["query_set"] = self.query_set
+        return axes
 
 
 def is_excluded(axes: Mapping[str, Any], rules: Iterable[Mapping[str, tuple[str, ...]]]) -> bool:
@@ -232,6 +237,7 @@ def run_hash_for(
     dataset_version: str,
     latency: LatencySpec,
     queries: QuerySampling | None = None,
+    query_set: str | None = None,
 ) -> str:
     protocol: dict[str, Any] = {
         "warmup": latency.warmup, "repetitions": latency.repetitions,
@@ -239,6 +245,8 @@ def run_hash_for(
     }  # fmt: skip
     if queries is not None:  # unsampled runs keep their pre-sampling hashes
         protocol["queries"] = queries.to_metadata()
+    if query_set is not None:  # benchmark-set runs keep their hashes
+        protocol["query_set"] = query_set
     return config_hash(
         "run", HASH_VERSION, protocol,
         {"pipeline": pipeline_hash, "index": index_hash, "dataset": dataset_version},
@@ -392,10 +400,11 @@ def _build_spec(
         embedding_hash=embedding_hash,
         lexical_hash=lexical_hash,
         pipeline_hash=pipeline,
-        run_hash=run_hash_for(pipeline, index_hash, version, exp.latency, sampling),
+        run_hash=run_hash_for(pipeline, index_hash, version, exp.latency, sampling, exp.query_set),
         skip_reason=skip,
         lexical_params=dict(retriever_params),
         queries=sampling,
+        query_set=exp.query_set,
     )
 
 

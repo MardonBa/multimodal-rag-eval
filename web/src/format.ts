@@ -19,3 +19,7 @@ export const firstStage = (r: RunSummary) =>
 export const rerankLabel = (r: RunSummary) => (r.reranker ? `${r.reranker}${r.reranker_mode ? ` (${r.reranker_mode})` : ""}` : "none");
 
 export const shortDataset = (slug: string | null | undefined) => (slug ?? "?").replace(/^vidore_v3_/, "");
+
+/** The dataset, plus the query set when a run scored a named (e.g. hand-labeled) one. */
+export const datasetKey = (r: { dataset: string | null; query_set: string | null }) =>
+  r.query_set ? `${r.dataset ?? "?"} / ${r.query_set}` : (r.dataset ?? "?");

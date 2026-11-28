@@ -10,7 +10,7 @@ import {
 } from "../api/client";
 import { Status } from "../components/Layout";
 import { PageImage, type Overlay } from "../components/PageImage";
-import { fmt, fmtCi, fmtMs, shortDataset } from "../format";
+import { datasetKey, fmt, fmtCi, fmtMs, shortDataset } from "../format";
 
 const GOLD = "var(--gold)";
 const CHUNK = "var(--accent)";
@@ -52,7 +52,7 @@ export function RunView() {
       </div>
       <h1>{s.label.replace(/^vidore_v3_/, "")}</h1>
       <p className="subtitle">
-        {shortDataset(s.dataset)} · final stage <b>{s.final_stage}</b> · {r.n_queries} queries · {r.hardware} ·{" "}
+        {shortDataset(datasetKey(s))} · final stage <b>{s.final_stage}</b> · {r.n_queries} queries · {r.hardware} ·{" "}
         <span className={`pill ${s.status === "complete" ? "good" : ""}`}>{s.status}</span>
       </p>
       <div className="grid stats">

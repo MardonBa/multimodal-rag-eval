@@ -109,6 +109,7 @@ def _summaries(engine: Engine, where: Any = None) -> list[m.RunSummary]:
                 label=str(meta.get("label") or f"{row.retriever} (run {row.id})"),
                 experiment=meta.get("experiment"),
                 dataset=meta.get("dataset"),
+                query_set=meta.get("query_set"),
                 status=row.status,
                 chunker=axes.get("chunker"),
                 retriever=row.retriever,

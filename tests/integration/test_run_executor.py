@@ -456,3 +456,50 @@ def test_models_are_released_when_the_next_config_does_not_use_them(
     # dense/none, dense/fake-reranker, bm25/none, bm25/fake-reranker: the embedder is freed once
     # the bm25 configs start and the reranker when a config without one follows it.
     assert True in resolver.releases and False in resolver.releases
+
+
+def test_named_query_set_is_scored_instead_of_the_benchmark_set(
+    engine: Engine, blobs: BlobStore
+) -> None:
+    from mmrag.annotate.store import Evidence, QueryIn, add_query, create_query_set, set_evidence
+
+    execute(single(), engine=engine, blobs=blobs, resolver=FakeResolver())  # tiny_mm ingested
+    with engine.connect() as conn:
+        ds_id = (
+            conn.execute(
+                select(s.dataset.c.id).where(s.dataset.c.slug == "tiny_mm").order_by(s.dataset.c.id)
+            )
+            .scalars()
+            .first()
+        )
+        page = conn.execute(
+            select(s.document.c.external_id, s.page.c.page_no)
+            .select_from(s.page.join(s.document))
+            .where(s.document.c.dataset_id == ds_id)
+            .order_by(s.page.c.id)
+        ).first()
+    assert ds_id is not None and page is not None
+    slug = f"hand-{uuid.uuid4().hex[:6]}"
+    qs_id = create_query_set(engine, "tiny_mm", slug)
+    qids = [add_query(engine, qs_id, QueryIn(t)) for t in ("first hand query", "second one")]
+    set_evidence(
+        engine, qids[0], [Evidence(page.external_id, page.page_no, grade=2)], annotator="t"
+    )
+
+    out = execute(
+        single(query_set=slug), engine=engine, blobs=blobs, resolver=FakeResolver()
+    ).outcomes[0]
+    assert out.status == "complete" and out.run_id is not None
+    with engine.connect() as conn:
+        run = conn.execute(select(s.run).where(s.run.c.id == out.run_id)).one()
+        ran = set(
+            conn.execute(
+                select(s.run_result.c.query_id).where(s.run_result.c.run_id == out.run_id)
+            ).scalars()
+        )
+    assert run.query_set_id == qs_id and ran == set(qids)
+    assert run.metadata["query_set"] == slug and run.metadata["axes"]["query_set"] == slug
+
+    with pytest.raises(LookupError, match="no query set 'nope'"):
+        execute(single(query_set="nope"), engine=engine, blobs=blobs, dry_run=True,
+                resolver=FakeResolver())  # fmt: skip

@@ -1326,6 +1326,17 @@
               }
             ]
           },
+          "query_set": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Query Set"
+          },
           "reranker": {
             "anyOf": [
               {
@@ -1378,6 +1389,7 @@
           "label",
           "experiment",
           "dataset",
+          "query_set",
           "status",
           "chunker",
           "retriever",

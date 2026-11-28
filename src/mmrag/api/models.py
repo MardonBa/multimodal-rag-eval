@@ -63,6 +63,7 @@ class RunSummary(BaseModel):
     label: str
     experiment: str | None
     dataset: str | None
+    query_set: str | None  # set when the run scored a named (e.g. hand-labeled) query set
     status: str
     chunker: str | None
     retriever: str

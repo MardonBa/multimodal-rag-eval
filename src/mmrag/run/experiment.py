@@ -14,6 +14,7 @@ Schema (all keys except `name` and `datasets` are optional)::
     final_k: [1, 5, 10, 20]        # metrics at several k; see `plan.py` for the design
     latency: {warmup: 10, repetitions: 3, concurrency: 1}
     queries: {sample: 60, seed: 0}  # optional: evaluate a deterministic sample of the queries
+    query_set: hand-v1              # optional: score a named query set (default: the benchmark one)
     exclude:
       - {chunker: fixed_tokens, mode: image}
       - {dataset: scifact, mode: [image, caption]}
@@ -27,6 +28,10 @@ every listed axis matches (a list is any-of; a value starting with `!` negates).
 A reranker entry may carry its own `queries: {sample: N}` (e.g. `{d1-2b: {input_modes: [image],
 queries: {sample: 60}}}`), overriding the experiment-level sampling for the configs it takes part
 in; its seed defaults to the experiment-level one (or 0).
+
+`query_set` names a query set by slug inside every listed dataset (a hand-labeled set made in the
+annotation UI, say). Without it a run uses the dataset's first ingested (benchmark) query set.
+Naming one changes the run hash, so its runs never collide with the benchmark set's.
 """
 
 from __future__ import annotations
@@ -122,6 +127,7 @@ class Experiment:
     latency: LatencySpec = field(default_factory=LatencySpec)
     captions: CaptionSpec | None = None
     queries: QuerySampling | None = None
+    query_set: str | None = None
     exclude: tuple[Mapping[str, tuple[str, ...]], ...] = ()
 
 
@@ -289,7 +295,7 @@ def parse_experiment(data: Any) -> Experiment:
         m,
         {
             "name", "datasets", "chunkers", "captions", "embedders", "retrievers", "rerankers",
-            "candidate_k", "final_k", "latency", "queries", "exclude",
+            "candidate_k", "final_k", "latency", "queries", "query_set", "exclude",
         },
         "experiment",
     )  # fmt: skip
@@ -345,6 +351,7 @@ def parse_experiment(data: Any) -> Experiment:
         latency=latency,
         captions=_parse_captions(m["captions"]) if "captions" in m else None,
         queries=sampling,
+        query_set=_str(m["query_set"], "query_set") if "query_set" in m else None,
         exclude=_parse_exclude(m.get("exclude", [])),
     )
     _require_captions_if_needed(experiment)

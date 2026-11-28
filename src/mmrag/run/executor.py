@@ -22,6 +22,7 @@ query and repetition: `embed_query` -> `search(candidate_k)` -> `rerank` -> `tot
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import threading
@@ -382,6 +383,8 @@ class Executor:
             "enrichment_config_hash": prep.enrichment_hash,
             "queries": spec.queries.to_metadata() if spec.queries else None,
         }
+        if spec.query_set is not None:
+            meta["query_set"] = spec.query_set
         with self.engine.begin() as conn:
             run_id = conn.execute(
                 insert(s.run)
@@ -733,13 +736,28 @@ def _batched(items: Sequence[_QueryRow], n: int) -> Iterator[list[_QueryRow]]:
 # --------------------------------------------------------------------------- entry point
 
 
-def _lookup_all(resolver: Resolver, engine: Engine, slugs: Sequence[str]) -> dict[str, DatasetRef]:
+def _lookup_all(
+    resolver: Resolver, engine: Engine, slugs: Sequence[str], query_set: str | None
+) -> dict[str, DatasetRef]:
     out: dict[str, DatasetRef] = {}
     for slug in slugs:
         ref = resolver.lookup_dataset(engine, slug)
         if ref is not None:
-            out[slug] = ref
+            out[slug] = _with_query_set(engine, ref, query_set)
     return out
+
+
+def _with_query_set(engine: Engine, ref: DatasetRef, query_set: str | None) -> DatasetRef:
+    """Point the ref at the experiment's named query set (raises LookupError if it's missing)."""
+    if query_set is None:
+        return ref
+    from mmrag.datasets import query_set_id_for
+
+    try:
+        qs_id = query_set_id_for(engine, ref.dataset_id, query_set)
+    except LookupError as exc:
+        raise LookupError(f"{ref.slug}: {exc}") from exc
+    return dataclasses.replace(ref, query_set_id=qs_id)
 
 
 def execute(
@@ -753,7 +771,7 @@ def execute(
 ) -> RunSummary:
     """Plan, then (unless `dry_run`) build missing artifacts and run every runnable config."""
     res: Resolver = resolver or DefaultResolver()  # pyright: ignore[reportAssignmentType]
-    refs = _lookup_all(res, engine, experiment.datasets)
+    refs = _lookup_all(res, engine, experiment.datasets, experiment.query_set)
 
     def plan_for(found: Mapping[str, DatasetRef]) -> Plan:
         ids = {k: v.dataset_id for k, v in found.items()}
@@ -775,7 +793,9 @@ def execute(
     for slug in needed:
         if slug not in refs:
             try:
-                refs[slug] = res.ingest_dataset(engine, blobs, slug)
+                refs[slug] = _with_query_set(
+                    engine, res.ingest_dataset(engine, blobs, slug), experiment.query_set
+                )
             except Exception as exc:
                 log.exception("ingest failed: %s", slug)
                 unavailable[slug] = f"dataset unavailable: {type(exc).__name__}: {exc}"

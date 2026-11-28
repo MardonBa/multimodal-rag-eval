@@ -55,7 +55,7 @@ uv run mmrag serve            # http://localhost:8765
 
 Browse runs and the results dashboard: per-dataset nDCG@10 with confidence intervals, each run's worst queries first, and every query's retrieved and reranked pages with gold boxes drawn on them. The built UI ships in the package (`src/mmrag/api/static/`), so Node isn't needed to use it. The API is documented at `/docs`; its contract is `web/openapi.json`.
 
-**Annotate** (`/annotate`) builds hand-labeled query sets: create a set on an ingested dataset, add queries, find evidence pages with the text search, then drag boxes on the page, select a text span, or mark the whole page, and grade each page 1–3 (relevant, highly relevant, critical). `⌘S` saves. **Export dataset** (or `uv run mmrag annotate export <set-id> --out DIR`) writes a contract-v1 dataset and validates it; `uv run mmrag annotate list` shows each set's progress.
+**Annotate** (`/annotate`) builds hand-labeled query sets: create a set on an ingested dataset, add queries, find evidence pages with the text search, then drag boxes on the page, select a text span, or mark the whole page, and grade each page 1–3 (relevant, highly relevant, critical). `⌘S` saves. **Export dataset** (or `uv run mmrag annotate export <set-id> --out DIR`) writes a contract-v1 dataset and validates it; `uv run mmrag annotate list` shows each set's progress. To score a set, add `query_set: <set-slug>` to an experiment file that names its dataset; `mmrag run` then evaluates those queries instead of the benchmark ones, and the dashboard charts them separately.
 
 To work on the frontend (needs Node 20+):
 

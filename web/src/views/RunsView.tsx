@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useExperiments, useRuns, type RunSummary } from "../api/client";
 import { Status } from "../components/Layout";
 import { ScoreBar } from "../components/ScoreBar";
-import { firstStage, fmt, fmtCi, fmtMs, rerankLabel, shortDataset } from "../format";
+import { firstStage, fmt, fmtCi, fmtMs, datasetKey, rerankLabel, shortDataset } from "../format";
 
 type SortKey = "id" | "ndcg" | "lift" | "latency";
 
@@ -96,7 +96,7 @@ export function RunsView() {
               {rows.map((r) => (
                 <tr key={r.id} className="clickable" onClick={() => navigate(`/runs/${r.id}`)}>
                   <td className="num mono">{r.id}</td>
-                  <td>{shortDataset(r.dataset)}</td>
+                  <td>{shortDataset(datasetKey(r))}</td>
                   <td>{r.chunker}</td>
                   <td>{firstStage(r)}</td>
                   <td>{rerankLabel(r)}</td>

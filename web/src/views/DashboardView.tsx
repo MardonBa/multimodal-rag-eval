@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useExperiments, useRuns, type RunSummary } from "../api/client";
 import { Status } from "../components/Layout";
-import { firstStage, fmt, fmtCi, fmtMs, rerankLabel, shortDataset } from "../format";
+import { firstStage, fmt, fmtCi, fmtMs, datasetKey, rerankLabel, shortDataset } from "../format";
 
 // Categorical slots 1-3 of the reference palette (validated all-pairs, both modes); fixed per
 // reranker so a filter never repaints a series. A 4th reranker (Jev) gets slot 4.
@@ -23,7 +23,7 @@ export function DashboardView() {
     const groups = new Map<string, RunSummary[]>();
     for (const r of runs.data?.items ?? []) {
       if (!r.ndcg10) continue;
-      const key = r.dataset ?? "?";
+      const key = datasetKey(r); // hand-labeled sets get their own chart
       groups.set(key, [...(groups.get(key) ?? []), r]);
     }
     return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));

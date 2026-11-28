@@ -52,6 +52,9 @@ def run(
     except OperationalError as exc:
         typer.echo(f"error: cannot reach the database ({exc.__class__.__name__})", err=True)
         raise typer.Exit(code=1) from exc
+    except LookupError as exc:  # e.g. the experiment's `query_set` isn't in a dataset
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
     if dry_run:
         return
     typer.echo(format_summary(summary))
