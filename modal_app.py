@@ -91,6 +91,8 @@ image = (
             ".ruff_cache",
             ".hypothesis",
             "uv.lock",
+            ".claude",
+            "web/node_modules",
         ],
     )
 )
@@ -302,6 +304,10 @@ def main(
         parity.with_options(gpu=gpu).remote()
     elif action == "queue":
         ckpt = CHECKPOINT_MIN if checkpoint_min < 0 else checkpoint_min
-        queue.with_options(gpu=gpu).remote(exps, ckpt)
+        # spawn, not remote: with `modal run --detach` the local client then exits at once.
+        # A client blocked on .remote() cancels the call when its connection drops, which
+        # killed two long queue runs mid-checkpoint.
+        call = queue.with_options(gpu=gpu).spawn(exps, ckpt)
+        print(f"queue spawned: {call.object_id}; follow with `modal app logs mmrag-phase1 -f`")
     else:
         raise SystemExit(f"unknown --action {action!r} (parity | queue)")
