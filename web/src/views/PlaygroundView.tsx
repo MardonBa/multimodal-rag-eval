@@ -18,7 +18,7 @@ import { ChunkModal, GOLD, chunkOverlays, goldOverlays, spanLabel } from "./RunV
 
 /** "dense · embeddinggemma-2 image d768 → d1-2b (text)" */
 function pipelineLabel(p: PlaygroundPipeline) {
-  const first = p.retriever === "dense" ? `${p.embedder ?? "dense"} ${p.mode ?? ""} d${p.dim ?? "?"}` : `${p.retriever} ${p.mode ?? ""}`;
+  const first = p.retriever === "hybrid" ? `hybrid ${p.embedder ?? ""} ${p.mode ?? ""} d${p.dim ?? "?"} + bm25` : p.retriever === "dense" ? `${p.embedder ?? "dense"} ${p.mode ?? ""} d${p.dim ?? "?"}` : `${p.retriever} ${p.mode ?? ""}`;
   const rr = p.reranker ? ` → ${p.reranker}${p.reranker_mode ? ` (${p.reranker_mode})` : ""}` : "";
   return `${p.chunker ?? "?"} · ${first}${rr}`;
 }

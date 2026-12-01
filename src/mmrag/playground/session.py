@@ -11,7 +11,7 @@ Retrievers (a BM25 index in memory, or a dense retriever bound to the warm embed
 cached per pipeline, a few at a time. Queries are serialized by one lock: local models are not
 thread-safe, and this is a single-user tool.
 
-Per query: `embed_query` (dense only) -> `search(candidate_k)` -> `rerank` (fetching the
+Per query: `embed_query` (dense and hybrid) -> `search(candidate_k)` -> `rerank` (fetching the
 candidates' content, as the executor does) -> top `k`, each stage timed like the executor.
 The results are then described for display (spans, page images, and relevance against the
 gold when the query matches a dataset query); that lookup is not part of the stage timings.
@@ -39,7 +39,8 @@ from mmrag.run.experiment import EmbedderSpec, RerankerSpec
 from mmrag.run.resolver import Resolver
 from mmrag.run.timing import elapsed_ms, now_ns
 
-SUPPORTED_RETRIEVERS = ("bm25", "dense")
+SUPPORTED_RETRIEVERS = ("bm25", "dense", "hybrid")
+DENSE_RETRIEVERS = ("dense", "hybrid")  # need the query embedder
 MAX_RETRIEVERS = 4
 MAX_QUERY_CHARS = 4000
 _RERANK_META = ("name", "input_mode", "candidate_k")
@@ -91,6 +92,8 @@ class Pipeline:
     embedder_params: Mapping[str, Any]
     enrichment_hash: str | None
     ndcg10: float | None = None
+    lexical_mode: str | None = None  # hybrid: the BM25 side's input mode
+    fusion: Mapping[str, Any] | None = None  # hybrid: {"k", "depth", "weights"}
     reason: str | None = None  # why the playground can't run it (None = supported)
 
     @property
@@ -100,7 +103,8 @@ class Pipeline:
             [
                 self.dataset_id, self.retriever, self.embedding_set_id, self.lexical_index_id,
                 self.mode, self.reranker, self.reranker_mode, dict(self.reranker_params),
-                self.candidate_k, self.enrichment_hash,
+                self.candidate_k, self.enrichment_hash, self.lexical_mode,
+                dict(self.fusion or {}),
             ],
             sort_keys=True,
             default=str,
@@ -108,7 +112,7 @@ class Pipeline:
 
     @property
     def embedder_key(self) -> str | None:
-        if self.retriever != "dense" or self.embedder is None:
+        if self.retriever not in DENSE_RETRIEVERS or self.embedder is None:
             return None
         return json.dumps([self.embedder, dict(self.embedder_params)], sort_keys=True)
 
@@ -246,7 +250,7 @@ class PlaygroundSession:
             or (row.retriever_params or {}).get("first_k")
             or 20
         )
-        embedder = axes.get("embedder") if row.retriever == "dense" else None
+        embedder = axes.get("embedder") if row.retriever in DENSE_RETRIEVERS else None
         mode = str(axes.get("mode") or row.lexical_mode or "text")
         pipe = Pipeline(
             run_id=row.id,
@@ -272,6 +276,12 @@ class PlaygroundSession:
             embedder_params={"dtype": row.dtype} if row.dtype else {},
             enrichment_hash=meta.get("enrichment_config_hash"),
             ndcg10=ndcg10,
+            lexical_mode=(axes.get("bm25_mode") or row.lexical_mode)
+            if row.retriever == "hybrid"
+            else None,
+            fusion={k: v for k, v in (meta.get("fusion") or {}).items() if k != "method"}
+            if row.retriever == "hybrid"
+            else None,
         )
         return _with_reason(pipe, self._reason(pipe))
 
@@ -282,6 +292,10 @@ class PlaygroundSession:
             return "dense run without an embedding set"
         if p.retriever == "bm25" and p.lexical_index_id is None:
             return "bm25 run without a lexical index"
+        if p.retriever == "hybrid" and (
+            p.embedding_set_id is None or p.lexical_index_id is None or p.embedder is None
+        ):
+            return "hybrid run without both an embedding set and a lexical index"
         for role, slug, mode in (
             ("embedder", p.embedder, None),
             ("reranker", p.reranker, None),
@@ -498,13 +512,7 @@ class PlaygroundSession:
             reranker = lo.reranker[1]
         retriever = lo.retrievers.get(p.key)
         if retriever is None:
-            retriever = self.resolver.make_retriever(
-                self.engine,
-                embedding_set_id=p.embedding_set_id if p.retriever == "dense" else None,
-                lexical_index_id=p.lexical_index_id if p.retriever == "bm25" else None,
-                embedder=embedder,  # pyright: ignore[reportArgumentType]
-                mode=p.mode,
-            )
+            retriever = self._make_retriever(p, embedder)
             lo.retrievers[p.key] = retriever
             while len(lo.retrievers) > MAX_RETRIEVERS:
                 lo.retrievers.popitem(last=False)
@@ -519,13 +527,47 @@ class PlaygroundSession:
             retriever,
         )
 
+    def _make_retriever(self, p: Pipeline, embedder: _ReplayEmbedder | None) -> Retriever:
+        if p.retriever != "hybrid":
+            return self.resolver.make_retriever(
+                self.engine,
+                embedding_set_id=p.embedding_set_id if p.retriever == "dense" else None,
+                lexical_index_id=p.lexical_index_id if p.retriever == "bm25" else None,
+                embedder=embedder,  # pyright: ignore[reportArgumentType]
+                mode=p.mode,
+            )
+        from mmrag.index.hybrid import DEFAULT_RRF_K, HybridRetriever
+
+        fusion = dict(p.fusion or {})
+        dense = self.resolver.make_retriever(
+            self.engine,
+            embedding_set_id=p.embedding_set_id,
+            lexical_index_id=None,
+            embedder=embedder,  # pyright: ignore[reportArgumentType]
+            mode=p.mode,
+        )
+        lexical = self.resolver.make_retriever(
+            self.engine,
+            embedding_set_id=None,
+            lexical_index_id=p.lexical_index_id,
+            embedder=None,
+            mode=p.lexical_mode or "text",
+        )
+        return HybridRetriever(
+            dense,
+            lexical,
+            rrf_k=int(fusion.get("k", DEFAULT_RRF_K)),
+            depth=int(fusion.get("depth") or p.candidate_k),
+            weights=fusion.get("weights"),
+        )
+
     def _drop_embedder(self) -> None:
         """Free the warm embedder and the dense retrievers bound to it."""
         lo = self._loaded
         if lo.embedder is None:
             return
         lo.embedder = None
-        for key in [k for k in lo.retrievers if json.loads(k)[1] == "dense"]:
+        for key in [k for k in lo.retrievers if json.loads(k)[1] in DENSE_RETRIEVERS]:
             del lo.retrievers[key]
         self.resolver.release_memory(embedder=True)
 

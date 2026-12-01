@@ -218,3 +218,36 @@ def test_playground_overhead_under_50ms(env: Env) -> None:
     overhead = http - in_process
     print(f"playground overhead p50: {overhead:.2f} ms (http {http:.2f}, session {in_process:.2f})")
     assert overhead < 50
+
+
+def test_hybrid_pipeline_reproduces_its_stored_run(env: Env) -> None:
+    """Runs last: it adds hybrid runs to the shared env (other tests count pipelines)."""
+    from mmrag.run import execute, parse_experiment
+    from mmrag.score import score_run
+
+    exp = parse_experiment(
+        {
+            "name": "playground-hybrid",
+            "datasets": ["tiny_mm"],
+            "chunkers": ["fake_page"],
+            "embedders": [{"model": "fake-embedder", "modes": ["text"], "dims": [64]}],
+            "retrievers": [{"hybrid": {"k": 30, "bm25_mode": "text"}}],
+            "rerankers": ["none"],
+            "latency": {"warmup": 1, "repetitions": 1},
+        }
+    )
+    out = execute(exp, engine=env.engine, blobs=env.blobs, resolver=FakeResolver()).outcomes[0]
+    assert out.status == "complete" and out.run_id is not None
+    score_run(env.engine, out.run_id, n_boot=10)
+
+    client = _client(env)
+    pipe = next(p for p in _pipelines(client) if p["id"] == out.run_id)
+    assert pipe["retriever"] == "hybrid" and pipe["supported"], pipe
+    assert pipe["embedder"] == "fake-embedder"
+    qopt = client.get("/api/playground/queries", params={"dataset": "tiny_mm"}).json()[0]
+    body = _query(client, pipeline=pipe["id"], query=qopt["text"], k=10)
+    assert {"embed_query", "search"} <= set(body["timings_ms"])
+    stored = client.get(f"/api/runs/{pipe['id']}/queries/{qopt['query_id']}").json()
+    assert [c["chunk_id"] for c in body["retrieve"]] == [
+        c["chunk_id"] for c in stored["retrieve"][:10]
+    ]
