@@ -693,6 +693,449 @@
         "title": "PageHit",
         "type": "object"
       },
+      "PlaygroundChunk": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "first_stage_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For reranked results: the chunk's rank after the first stage.",
+            "title": "First Stage Rank"
+          },
+          "image_blob": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Blob"
+          },
+          "modality": {
+            "title": "Modality",
+            "type": "string"
+          },
+          "page_image_blob": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Image of the first span's page.",
+            "title": "Page Image Blob"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "relevant": {
+            "description": "Covers a gold item under the page policy.",
+            "title": "Relevant",
+            "type": "boolean"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/Locator"
+            },
+            "title": "Spans",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chunk text, cut to 2,000 characters.",
+            "title": "Text"
+          }
+        },
+        "required": [
+          "rank",
+          "score",
+          "chunk_id",
+          "modality",
+          "image_blob",
+          "spans",
+          "relevant"
+        ],
+        "title": "PlaygroundChunk",
+        "type": "object"
+      },
+      "PlaygroundPipeline": {
+        "description": "A pipeline the playground can run: the config and indexes of a completed run.",
+        "properties": {
+          "candidate_k": {
+            "title": "Candidate K",
+            "type": "integer"
+          },
+          "chunker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunker"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "dim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dim"
+          },
+          "embedder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedder"
+          },
+          "id": {
+            "description": "The run whose config and indexes this pipeline uses.",
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "ndcg10": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "nDCG@10 of the run `id` on its query set.",
+            "title": "Ndcg10"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reranker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reranker"
+          },
+          "reranker_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reranker Mode"
+          },
+          "retriever": {
+            "title": "Retriever",
+            "type": "string"
+          },
+          "run_ids": {
+            "description": "Every completed run with this same pipeline.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Run Ids",
+            "type": "array"
+          },
+          "supported": {
+            "description": "False when the playground can't build this retriever.",
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "warm": {
+            "description": "Its models and index are loaded in this server process.",
+            "title": "Warm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "run_ids",
+          "dataset",
+          "label",
+          "chunker",
+          "retriever",
+          "embedder",
+          "mode",
+          "dim",
+          "reranker",
+          "reranker_mode",
+          "candidate_k",
+          "ndcg10",
+          "supported",
+          "warm"
+        ],
+        "title": "PlaygroundPipeline",
+        "type": "object"
+      },
+      "PlaygroundQueryIn": {
+        "properties": {
+          "candidate_k": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First-stage depth; defaults to the run's.",
+            "title": "Candidate K"
+          },
+          "k": {
+            "default": 10,
+            "description": "Results to return per stage.",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "K",
+            "type": "integer"
+          },
+          "pipeline": {
+            "description": "A pipeline id (any completed run id works).",
+            "title": "Pipeline",
+            "type": "integer"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Free query text.",
+            "title": "Query"
+          },
+          "query_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A benchmark query to run instead of `query` (its gold is shown).",
+            "title": "Query Id"
+          }
+        },
+        "required": [
+          "pipeline"
+        ],
+        "title": "PlaygroundQueryIn",
+        "type": "object"
+      },
+      "PlaygroundQueryOption": {
+        "properties": {
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "n_gold": {
+            "title": "N Gold",
+            "type": "integer"
+          },
+          "query_id": {
+            "title": "Query Id",
+            "type": "integer"
+          },
+          "query_set": {
+            "title": "Query Set",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "query_id",
+          "external_id",
+          "text",
+          "query_set",
+          "n_gold"
+        ],
+        "title": "PlaygroundQueryOption",
+        "type": "object"
+      },
+      "PlaygroundResults": {
+        "properties": {
+          "candidate_k": {
+            "title": "Candidate K",
+            "type": "integer"
+          },
+          "gold": {
+            "items": {
+              "$ref": "#/components/schemas/GoldItem"
+            },
+            "title": "Gold",
+            "type": "array"
+          },
+          "k": {
+            "title": "K",
+            "type": "integer"
+          },
+          "loaded": {
+            "description": "Components loaded by this call (empty when warm).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Loaded",
+            "type": "array"
+          },
+          "model_load_ms": {
+            "description": "Time spent loading models/indexes for this call.",
+            "title": "Model Load Ms",
+            "type": "number"
+          },
+          "pipeline": {
+            "$ref": "#/components/schemas/PlaygroundPipeline"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryScore"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The dataset query this text matched exactly (or `query_id`), if any."
+          },
+          "query_text": {
+            "title": "Query Text",
+            "type": "string"
+          },
+          "rerank": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PlaygroundChunk"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rerank"
+          },
+          "retrieve": {
+            "items": {
+              "$ref": "#/components/schemas/PlaygroundChunk"
+            },
+            "title": "Retrieve",
+            "type": "array"
+          },
+          "timings_ms": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Per-stage time: embed_query (dense), search, rerank, total.",
+            "title": "Timings Ms",
+            "type": "object"
+          }
+        },
+        "required": [
+          "pipeline",
+          "query_text",
+          "query",
+          "gold",
+          "k",
+          "candidate_k",
+          "retrieve",
+          "rerank",
+          "timings_ms",
+          "model_load_ms",
+          "loaded"
+        ],
+        "title": "PlaygroundResults",
+        "type": "object"
+      },
       "QueryCreate": {
         "properties": {
           "language": {
@@ -2345,6 +2788,229 @@
         "summary": "Meta",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/api/playground/pipelines": {
+      "get": {
+        "operationId": "pipelines_api_playground_pipelines_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dataset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlaygroundPipeline"
+                  },
+                  "title": "Response Pipelines Api Playground Pipelines Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rejected request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          }
+        },
+        "summary": "Pipelines",
+        "tags": [
+          "playground"
+        ]
+      }
+    },
+    "/api/playground/queries": {
+      "get": {
+        "operationId": "dataset_queries_api_playground_queries_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 500,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlaygroundQueryOption"
+                  },
+                  "title": "Response Dataset Queries Api Playground Queries Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rejected request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          }
+        },
+        "summary": "Dataset Queries",
+        "tags": [
+          "playground"
+        ]
+      }
+    },
+    "/api/playground/query": {
+      "post": {
+        "operationId": "run_query_api_playground_query_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaygroundQueryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaygroundResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Rejected request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          }
+        },
+        "summary": "Run Query",
+        "tags": [
+          "playground"
         ]
       }
     },

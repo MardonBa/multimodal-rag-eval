@@ -10,6 +10,7 @@ export function Layout() {
         <nav>
           <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/runs">Runs</NavLink>
+          <NavLink to="/playground">Playground</NavLink>
           <NavLink to="/annotate">Annotate</NavLink>
         </nav>
         <span className="meta">

@@ -260,6 +260,95 @@ def _page_images(conn: Any, keys: set[tuple[int, int]]) -> dict[tuple[int, int],
     return {(r.document_id, r.page_no): r.image_blob_hash for r in rows}
 
 
+def _loc(row: Any) -> m.Locator:
+    return m.Locator(
+        document=row.doc_ext,
+        page_no=row.page_no,
+        char_start=row.char_start,
+        char_end=row.char_end,
+        bboxes=[list(b) for b in row.bboxes] if row.bboxes else None,
+    )
+
+
+def _core(row: Any) -> CoreLocator:
+    return CoreLocator(
+        row.doc_ext,
+        row.page_no,
+        row.char_start,
+        row.char_end,
+        tuple(tuple(b) for b in row.bboxes) if row.bboxes else None,  # pyright: ignore[reportArgumentType]
+    )
+
+
+def gold_rows(conn: Any, query_id: int) -> list[Any]:
+    """A query's `gold_evidence` rows, each with its document's external id (`doc_ext`)."""
+    return list(
+        conn.execute(
+            select(s.gold_evidence, s.document.c.external_id.label("doc_ext"))
+            .select_from(s.gold_evidence.join(s.document))
+            .where(s.gold_evidence.c.query_id == query_id)
+            .order_by(s.gold_evidence.c.id)
+        ).all()
+    )
+
+
+def gold_items(conn: Any, golds: list[Any]) -> list[m.GoldItem]:
+    images = _page_images(
+        conn, {(g.document_id, g.page_no) for g in golds if g.page_no is not None}
+    )
+    return [
+        m.GoldItem(
+            locator=_loc(g),
+            grade=int(g.grade),
+            page_image_blob=images.get((g.document_id, g.page_no)),
+        )
+        for g in golds
+    ]
+
+
+def describe_chunks(conn: Any, chunk_ids: set[int], golds: list[Any]) -> dict[int, m.ResultChunk]:
+    """Each chunk as a `ResultChunk` (rank 0, no score; callers fill those in), with its spans,
+    first page image and whether it covers a gold item under the page policy."""
+    if not chunk_ids:
+        return {}
+    rows = conn.execute(
+        select(s.chunk.c.id, s.chunk.c.modality, s.chunk.c.text, s.chunk.c.image_blob_hash).where(
+            s.chunk.c.id.in_(chunk_ids)
+        )
+    ).all()
+    spans = conn.execute(
+        select(s.chunk_span, s.document.c.external_id.label("doc_ext"))
+        .select_from(s.chunk_span.join(s.document))
+        .where(s.chunk_span.c.chunk_id.in_(chunk_ids))
+        .order_by(s.chunk_span.c.id)
+    ).all()
+    images = _page_images(
+        conn, {(sp.document_id, sp.page_no) for sp in spans if sp.page_no is not None}
+    )
+    spans_by_chunk: dict[int, list[Any]] = defaultdict(list)
+    for sp in spans:
+        spans_by_chunk[sp.chunk_id].append(sp)
+    gold_core = [CoreGold(_core(g), int(g.grade)) for g in golds]
+    policy = get_policy(POLICY)
+    out: dict[int, m.ResultChunk] = {}
+    for r in rows:
+        cs = spans_by_chunk.get(r.id, [])
+        first = next((sp for sp in cs if sp.page_no is not None), None)
+        core_spans = [_core(sp) for sp in cs]
+        out[r.id] = m.ResultChunk(
+            rank=0,
+            score=None,
+            chunk_id=r.id,
+            modality=r.modality,
+            text=(r.text or "")[:TEXT_LIMIT] or None,
+            image_blob=r.image_blob_hash,
+            spans=[_loc(sp) for sp in cs],
+            page_image_blob=images.get((first.document_id, first.page_no)) if first else None,
+            relevant=any(policy.covers(core_spans, g) for g in gold_core),
+        )
+    return out
+
+
 def get_run_query(engine: Engine, run_id: int, query_id: int) -> m.QueryResults | None:
     found = _summaries(engine, s.run.c.id == run_id)
     if not found:
@@ -278,33 +367,16 @@ def get_run_query(engine: Engine, run_id: int, query_id: int) -> m.QueryResults 
                 s.run_result.c.stage,
                 s.run_result.c.rank,
                 s.run_result.c.score,
-                s.chunk.c.id,
-                s.chunk.c.modality,
-                s.chunk.c.text,
-                s.chunk.c.image_blob_hash,
+                s.run_result.c.chunk_id,
             )
-            .select_from(s.run_result.join(s.chunk))
             .where(s.run_result.c.run_id == run_id, s.run_result.c.query_id == query_id)
             .order_by(s.run_result.c.stage, s.run_result.c.rank)
         ).all()
         if not results:
             return None
-        chunk_ids = {r.id for r in results}
-        spans = conn.execute(
-            select(s.chunk_span, s.document.c.external_id.label("doc_ext"))
-            .select_from(s.chunk_span.join(s.document))
-            .where(s.chunk_span.c.chunk_id.in_(chunk_ids))
-            .order_by(s.chunk_span.c.id)
-        ).all()
-        gold_rows = conn.execute(
-            select(s.gold_evidence, s.document.c.external_id.label("doc_ext"))
-            .select_from(s.gold_evidence.join(s.document))
-            .where(s.gold_evidence.c.query_id == query_id)
-            .order_by(s.gold_evidence.c.id)
-        ).all()
-        page_keys = {(sp.document_id, sp.page_no) for sp in spans if sp.page_no is not None}
-        page_keys |= {(g.document_id, g.page_no) for g in gold_rows if g.page_no is not None}
-        images = _page_images(conn, page_keys)
+        golds = gold_rows(conn, query_id)
+        chunks = describe_chunks(conn, {r.chunk_id for r in results}, golds)
+        gold = gold_items(conn, golds)
         timings = {
             t.stage: float(t.ms)
             for t in conn.execute(
@@ -326,49 +398,11 @@ def get_run_query(engine: Engine, run_id: int, query_id: int) -> m.QueryResults 
             )
         ).scalar()
 
-    def loc(row: Any) -> m.Locator:
-        return m.Locator(
-            document=row.doc_ext,
-            page_no=row.page_no,
-            char_start=row.char_start,
-            char_end=row.char_end,
-            bboxes=[list(b) for b in row.bboxes] if row.bboxes else None,
-        )
-
-    def core(row: Any) -> CoreLocator:
-        return CoreLocator(
-            row.doc_ext,
-            row.page_no,
-            row.char_start,
-            row.char_end,
-            tuple(tuple(b) for b in row.bboxes) if row.bboxes else None,  # pyright: ignore[reportArgumentType]
-        )
-
-    spans_by_chunk: dict[int, list[Any]] = defaultdict(list)
-    for sp in spans:
-        spans_by_chunk[sp.chunk_id].append(sp)
-    gold_core = [CoreGold(core(g), int(g.grade)) for g in gold_rows]
-    policy = get_policy(POLICY)
-
-    def chunk(r: Any) -> m.ResultChunk:
-        cs = spans_by_chunk.get(r.id, [])
-        first = next((sp for sp in cs if sp.page_no is not None), None)
-        core_spans = [core(sp) for sp in cs]
-        return m.ResultChunk(
-            rank=r.rank,
-            score=r.score,
-            chunk_id=r.id,
-            modality=r.modality,
-            text=(r.text or "")[:TEXT_LIMIT] or None,
-            image_blob=r.image_blob_hash,
-            spans=[loc(sp) for sp in cs],
-            page_image_blob=images.get((first.document_id, first.page_no)) if first else None,
-            relevant=any(policy.covers(core_spans, g) for g in gold_core),
-        )
-
     by_stage: dict[str, list[m.ResultChunk]] = defaultdict(list)
     for r in results:
-        by_stage[r.stage].append(chunk(r))
+        by_stage[r.stage].append(
+            chunks[r.chunk_id].model_copy(update={"rank": r.rank, "score": r.score})
+        )
     return m.QueryResults(
         run_id=run_id,
         query=m.QueryScore(
@@ -378,14 +412,7 @@ def get_run_query(engine: Engine, run_id: int, query_id: int) -> m.QueryResults 
             tags=list(qrow.tags or []),
             ndcg10=score,
         ),
-        gold=[
-            m.GoldItem(
-                locator=loc(g),
-                grade=int(g.grade),
-                page_image_blob=images.get((g.document_id, g.page_no)),
-            )
-            for g in gold_rows
-        ],
+        gold=gold,
         retrieve=by_stage.get("retrieve", []),
         rerank=by_stage.get("rerank"),
         timings_ms=timings,

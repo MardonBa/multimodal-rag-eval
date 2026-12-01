@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -24,6 +24,9 @@ from mmrag.core.blobstore import BlobNotFoundError, BlobStore
 from mmrag.core.settings import OPTIONAL_API_KEYS, Settings, load_settings
 from mmrag.db import engine as db
 from mmrag.interfaces.contract_v1 import CONTRACT_VERSION
+
+if TYPE_CHECKING:
+    from mmrag.run.resolver import Resolver
 
 STATIC_DIR = Path(__file__).parent / "static"
 API_TITLE = "mmrag"
@@ -84,7 +87,10 @@ def create_app(
     engine: Engine | None = None,
     static_dir: Path | None = STATIC_DIR,
     blobs: BlobStore | None = None,
+    resolver: Resolver | None = None,
 ) -> FastAPI:
+    """The app. `resolver` builds the playground's models and retrievers (default: the real
+    `DefaultResolver`; tests pass a `FakeResolver`). The session is at `app.state.playground`."""
     settings = settings or load_settings()
     eng = engine or db.make_engine(settings.database_url)
     blobs = blobs or BlobStore(settings.blob_dir)
@@ -207,6 +213,16 @@ def create_app(
     from mmrag.api.annotation import router as annotation_router
 
     app.include_router(annotation_router(eng, blobs, settings.data_dir))
+
+    from mmrag.api.playground import router as playground_router
+    from mmrag.playground import PlaygroundSession
+
+    if resolver is None:
+        from mmrag.run.resolver import DefaultResolver
+
+        resolver = DefaultResolver()
+    app.state.playground = PlaygroundSession(eng, blobs, resolver)
+    app.include_router(playground_router(app.state.playground))
     _mount_ui(app, static_dir)
     return app
 

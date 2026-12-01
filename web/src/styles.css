@@ -204,3 +204,17 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent-soft
 @media (max-width: 1100px) {
   .workbench, .annotate { grid-template-columns: 1fr; }
 }
+
+/* playground */
+.playground-form .field select, .playground-form textarea { width: 100%; }
+.playground-form input[type="search"] { min-width: 0; }
+.pick-list { max-height: calc(100vh - 520px); min-height: 160px; margin-top: 8px; border-top: 1px solid var(--border); }
+.pick-list .item { padding: 6px 4px; font-size: 13px; }
+.timing-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--surface-2); }
+.timing-bar > span { display: block; min-width: 2px; }
+.loading-card { display: flex; gap: 10px; align-items: center; color: var(--muted); }
+.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin 0.8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 800px) {
+  .split { grid-template-columns: 1fr; }
+}

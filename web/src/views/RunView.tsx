@@ -12,7 +12,7 @@ import { Status } from "../components/Layout";
 import { PageImage, type Overlay } from "../components/PageImage";
 import { datasetKey, fmt, fmtCi, fmtMs, shortDataset } from "../format";
 
-const GOLD = "var(--gold)";
+export const GOLD = "var(--gold)";
 const CHUNK = "var(--accent)";
 
 export function RunView() {
@@ -120,13 +120,13 @@ const scoreColor = (v: number | null | undefined) =>
 
 const samePage = (a: Locator, b: Locator) => a.document === b.document && a.page_no === b.page_no;
 
-function goldOverlays(gold: GoldItem[], spans: Locator[]): Overlay[] {
+export function goldOverlays(gold: GoldItem[], spans: Locator[]): Overlay[] {
   return gold
     .filter((g) => g.locator.bboxes && spans.some((s) => samePage(s, g.locator)))
     .map((g) => ({ boxes: g.locator.bboxes!, color: GOLD }));
 }
 
-function chunkOverlays(spans: Locator[]): Overlay[] {
+export function chunkOverlays(spans: Locator[]): Overlay[] {
   return spans.filter((s) => s.bboxes).map((s) => ({ boxes: s.bboxes!, color: CHUNK }));
 }
 
@@ -206,7 +206,7 @@ function QueryPanel({ runId, queryId }: { runId: number; queryId: number }) {
   );
 }
 
-function spanLabel(spans: Locator[]) {
+export function spanLabel(spans: Locator[]) {
   const s = spans[0];
   if (!s) return "";
   return `${s.document}${s.page_no ? ` · p.${s.page_no}` : ""}${spans.length > 1 ? ` +${spans.length - 1}` : ""}`;
@@ -232,7 +232,7 @@ function ResultCard({ c, gold, onOpen }: { c: ResultChunk; gold: GoldItem[]; onO
   );
 }
 
-function ChunkModal({ c, gold, onClose }: { c: ResultChunk; gold: GoldItem[]; onClose: () => void }) {
+export function ChunkModal({ c, gold, onClose }: { c: ResultChunk; gold: GoldItem[]; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);

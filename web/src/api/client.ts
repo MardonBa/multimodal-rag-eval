@@ -100,6 +100,31 @@ export const usePageSearch = (dataset: string | undefined, q: string) =>
     enabled: !!dataset && q.trim().length > 0,
   });
 
+// ---------------------------------------------------------------- playground
+
+export type PlaygroundPipeline = Schemas["PlaygroundPipeline"];
+export type PlaygroundQueryIn = Schemas["PlaygroundQueryIn"];
+export type PlaygroundQueryOption = Schemas["PlaygroundQueryOption"];
+export type PlaygroundResults = Schemas["PlaygroundResults"];
+export type PlaygroundChunk = Schemas["PlaygroundChunk"];
+
+export const usePlaygroundPipelines = () =>
+  useQuery({
+    queryKey: ["playground-pipelines"],
+    queryFn: () => get<PlaygroundPipeline[]>("/api/playground/pipelines"),
+    staleTime: 0,
+  });
+
+export const usePlaygroundQueries = (dataset: string | undefined, q: string) =>
+  useQuery({
+    queryKey: ["playground-queries", dataset, q],
+    queryFn: () => get<PlaygroundQueryOption[]>("/api/playground/queries", { dataset, q, limit: 50 }),
+    enabled: !!dataset,
+  });
+
+export const runPlaygroundQuery = (body: PlaygroundQueryIn) =>
+  send<PlaygroundResults>("POST", "/api/playground/query", body);
+
 export const usePage = (dataset: string | undefined, document: string | undefined, pageNo: number | undefined) =>
   useQuery({
     queryKey: ["page", dataset, document, pageNo],

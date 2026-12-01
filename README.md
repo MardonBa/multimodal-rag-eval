@@ -57,6 +57,8 @@ Browse runs and the results dashboard: per-dataset nDCG@10 with confidence inter
 
 **Annotate** (`/annotate`) builds hand-labeled query sets: create a set on an ingested dataset, add queries, find evidence pages with the text search, then drag boxes on the page, select a text span, or mark the whole page, and grade each page 1–3 (relevant, highly relevant, critical). `⌘S` saves. **Export dataset** (or `uv run mmrag annotate export <set-id> --out DIR`) writes a contract-v1 dataset and validates it; `uv run mmrag annotate list` shows each set's progress. To score a set, add `query_set: <set-slug>` to an experiment file that names its dataset; `mmrag run` then evaluates those queries instead of the benchmark ones, and the dashboard charts them separately.
 
+**Playground** (`/playground`) runs your own query through the pipeline of any completed run: pick a dataset and a pipeline (chunker, retriever, embedder/mode/dim, reranker), type a question or pick a dataset query, and see the top pages or chunks with per-stage timings (embed, search, rerank, plus model load on the first query). When the text matches a dataset query exactly, its gold boxes and relevance marks are shown too. The playground uses the indexes those runs already built and writes nothing to the database. The first query on a pipeline loads its models, which can take a while; the server keeps one embedder and one reranker warm.
+
 To work on the frontend (needs Node 20+):
 
 ```bash

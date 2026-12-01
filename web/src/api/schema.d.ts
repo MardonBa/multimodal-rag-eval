@@ -209,6 +209,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/playground/pipelines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pipelines */
+        get: operations["pipelines_api_playground_pipelines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playground/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dataset Queries */
+        get: operations["dataset_queries_api_playground_queries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playground/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Query */
+        post: operations["run_query_api_playground_query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/report.md": {
         parameters: {
             query?: never;
@@ -500,6 +551,171 @@ export interface components {
             rank: number;
             /** Snippet */
             snippet: string;
+        };
+        /** PlaygroundChunk */
+        PlaygroundChunk: {
+            /** Chunk Id */
+            chunk_id: number;
+            /**
+             * First Stage Rank
+             * @description For reranked results: the chunk's rank after the first stage.
+             */
+            first_stage_rank?: number | null;
+            /** Image Blob */
+            image_blob: string | null;
+            /** Modality */
+            modality: string;
+            /**
+             * Page Image Blob
+             * @description Image of the first span's page.
+             */
+            page_image_blob?: string | null;
+            /** Rank */
+            rank: number;
+            /**
+             * Relevant
+             * @description Covers a gold item under the page policy.
+             */
+            relevant: boolean;
+            /** Score */
+            score: number | null;
+            /** Spans */
+            spans: components["schemas"]["Locator"][];
+            /**
+             * Text
+             * @description Chunk text, cut to 2,000 characters.
+             */
+            text?: string | null;
+        };
+        /**
+         * PlaygroundPipeline
+         * @description A pipeline the playground can run: the config and indexes of a completed run.
+         */
+        PlaygroundPipeline: {
+            /** Candidate K */
+            candidate_k: number;
+            /** Chunker */
+            chunker: string | null;
+            /** Dataset */
+            dataset: string;
+            /** Dim */
+            dim: number | null;
+            /** Embedder */
+            embedder: string | null;
+            /**
+             * Id
+             * @description The run whose config and indexes this pipeline uses.
+             */
+            id: number;
+            /** Label */
+            label: string;
+            /** Mode */
+            mode: string | null;
+            /**
+             * Ndcg10
+             * @description nDCG@10 of the run `id` on its query set.
+             */
+            ndcg10: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Reranker */
+            reranker: string | null;
+            /** Reranker Mode */
+            reranker_mode: string | null;
+            /** Retriever */
+            retriever: string;
+            /**
+             * Run Ids
+             * @description Every completed run with this same pipeline.
+             */
+            run_ids: number[];
+            /**
+             * Supported
+             * @description False when the playground can't build this retriever.
+             */
+            supported: boolean;
+            /**
+             * Warm
+             * @description Its models and index are loaded in this server process.
+             */
+            warm: boolean;
+        };
+        /** PlaygroundQueryIn */
+        PlaygroundQueryIn: {
+            /**
+             * Candidate K
+             * @description First-stage depth; defaults to the run's.
+             */
+            candidate_k?: number | null;
+            /**
+             * K
+             * @description Results to return per stage.
+             * @default 10
+             */
+            k: number;
+            /**
+             * Pipeline
+             * @description A pipeline id (any completed run id works).
+             */
+            pipeline: number;
+            /**
+             * Query
+             * @description Free query text.
+             */
+            query?: string | null;
+            /**
+             * Query Id
+             * @description A benchmark query to run instead of `query` (its gold is shown).
+             */
+            query_id?: number | null;
+        };
+        /** PlaygroundQueryOption */
+        PlaygroundQueryOption: {
+            /** External Id */
+            external_id: string;
+            /** N Gold */
+            n_gold: number;
+            /** Query Id */
+            query_id: number;
+            /** Query Set */
+            query_set: string;
+            /** Text */
+            text: string | null;
+        };
+        /** PlaygroundResults */
+        PlaygroundResults: {
+            /** Candidate K */
+            candidate_k: number;
+            /** Gold */
+            gold: components["schemas"]["GoldItem"][];
+            /** K */
+            k: number;
+            /**
+             * Loaded
+             * @description Components loaded by this call (empty when warm).
+             */
+            loaded: string[];
+            /**
+             * Model Load Ms
+             * @description Time spent loading models/indexes for this call.
+             */
+            model_load_ms: number;
+            pipeline: components["schemas"]["PlaygroundPipeline"];
+            /** @description The dataset query this text matched exactly (or `query_id`), if any. */
+            query: components["schemas"]["QueryScore"] | null;
+            /** Query Text */
+            query_text: string;
+            /** Rerank */
+            rerank: components["schemas"]["PlaygroundChunk"][] | null;
+            /** Retrieve */
+            retrieve: components["schemas"]["PlaygroundChunk"][];
+            /**
+             * Timings Ms
+             * @description Per-stage time: embed_query (dense), search, rerank, total.
+             */
+            timings_ms: {
+                [key: string]: number;
+            };
         };
         /** QueryCreate */
         QueryCreate: {
@@ -1368,6 +1584,157 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Meta"];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    pipelines_api_playground_pipelines_get: {
+        parameters: {
+            query?: {
+                dataset?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaygroundPipeline"][];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    dataset_queries_api_playground_queries_get: {
+        parameters: {
+            query: {
+                dataset: string;
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaygroundQueryOption"][];
+                };
+            };
+            /** @description Rejected request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    run_query_api_playground_query_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaygroundQueryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaygroundResults"];
                 };
             };
             /** @description Rejected request */
