@@ -41,6 +41,14 @@ def dataset_source(slug: str) -> str:
     )
 
 
+def _one_index(embedding_set_id: int | None, lexical_index_id: int | None) -> None:
+    """`make_retriever` builds one side; the executor fuses the two sides of a hybrid run."""
+    if embedding_set_id is not None and lexical_index_id is not None:
+        raise ValueError(
+            "make_retriever takes one index; hybrid runs fuse two retrievers (HybridRetriever)"
+        )
+
+
 class CaptionsIncomplete(RuntimeError):
     """The dataset's pages are not all captioned for this config (the runner never captions)."""
 
@@ -357,6 +365,7 @@ class DefaultResolver(PlanHasher):
     ) -> Retriever:
         from mmrag.index import BM25Retriever, DenseRetriever
 
+        _one_index(embedding_set_id, lexical_index_id)
         if lexical_index_id is not None:
             return BM25Retriever(engine, lexical_index_id)
         if embedding_set_id is None or embedder is None:

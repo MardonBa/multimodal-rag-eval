@@ -155,7 +155,7 @@ def test_caption_modes_need_a_captions_block() -> None:
         ({"embedders": [{"model": "m", "modes": ["pixels"]}]}, "unknown input mode"),
         ({"embedders": [{"model": "m", "dims": [64, 64]}]}, "duplicate"),
         ({"embedders": [{"model": "m", "dims": [64], "native_dim": 32}]}, "exceeds native_dim"),
-        ({"retrievers": ["hybrid"]}, "unknown retriever"),
+        ({"retrievers": ["late_interaction"]}, "unknown retriever"),
         ({"exclude": [{"flavor": "x"}]}, "unknown axis"),
         ({"exclude": [{}]}, "empty rule"),
         ({"latency": {"repetitions": 0}}, "repetitions"),

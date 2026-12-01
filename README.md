@@ -40,6 +40,9 @@ an M3, resumable). To skip captioning, import the published caption set
 ([`bmardon/vidore-v3-page-captions`](https://huggingface.co/datasets/bmardon/vidore-v3-page-captions)):
 download it and run `uv run mmrag caption import --path <dir>/<slug> --dataset <slug>`. Export and check results with
 `uv run mmrag export --experiment <name> --out <dir>` and `uv run mmrag bundle validate <dir>`.
+Hybrid retrieval (RRF of dense + BM25) is `retrievers: [{hybrid: {k: 60, bm25_mode: text}}]`; it pairs
+every dense embedder config with BM25 on the same chunk set and reuses both indexes
+(`experiments/phase2-hybrid.yaml`; schema in `src/mmrag/run/experiment.py`).
 
 `cp .env.example .env` to set optional API keys (OpenAI, Anthropic, Gemini, TypeSafe/Jev).
 Anything that needs a missing key is skipped with a message.

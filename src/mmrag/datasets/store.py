@@ -46,9 +46,7 @@ def query_set_id_for(engine: Engine, dataset_id: int, slug: str | None = None) -
                 .all()
             )
         if found is None:
-            raise LookupError(
-                f"no query set {slug!r} (the dataset has: {', '.join(have)})"
-            )
+            raise LookupError(f"no query set {slug!r} (the dataset has: {', '.join(have)})")
         return int(found)
     stmt = (
         select(s.query_set.c.id)
