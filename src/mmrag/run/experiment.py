@@ -8,7 +8,7 @@ Schema (all keys except `name` and `datasets` are optional)::
     captions: {kind: fake, prompt_version: v1, params: {}}      # needed for caption modes
     embedders:
       - {model: embeddinggemma-2, modes: [image, text], dims: [768, 512], params: {}}
-    retrievers: [dense, {bm25: {modes: [text]}}]               # default [dense]
+    retrievers: [dense, {bm25: {modes: [text]}}, {hybrid: {k: 60}}]  # default [dense]
     rerankers: [none, {d1-2b: {input_modes: [text, image]}}]   # default [none]
     candidate_k: 20
     final_k: [1, 5, 10, 20]        # metrics at several k; see `plan.py` for the design
@@ -22,8 +22,29 @@ Schema (all keys except `name` and `datasets` are optional)::
 
 `dims` lists the native dimension (the largest, or `native_dim`) plus Matryoshka truncations.
 Exclude rules may match on: dataset, chunker, retriever, embedder (alias `model`), mode, dim,
-truncated (true for a dim below the native one), reranker, reranker_mode. A rule matches when
-every listed axis matches (a list is any-of; a value starting with `!` negates).
+truncated (true for a dim below the native one), reranker, reranker_mode, bm25_mode (hybrid
+only). A rule matches when every listed axis matches (a list is any-of; a value starting with
+`!` negates).
+
+`hybrid` fuses a dense and a BM25 ranking with Reciprocal Rank Fusion (`mmrag.index.hybrid`):
+score = sum over the two lists of weight / (k + rank). Parameters (all optional)::
+
+    {hybrid: {k: 60,                 # RRF constant
+              depth: 100,            # candidates per side (default and minimum: candidate_k)
+              bm25_mode: text,       # or a list, e.g. [text, caption]; default text
+              bm25_params: {k1: 1.2},  # BM25 index params, as in `{bm25: {...}}`
+              weights: {dense: 1, bm25: 1}}}  # per-side weights (default plain RRF)
+
+Pairing rule: the dense side is every (embedder, mode, dim) of the `embedders` axis, exactly the
+configs a `dense` retriever would run, and each is paired with a BM25 index for every
+`bm25_mode` over the *same chunk set*. So `hybrid` adds |dense configs| x |bm25 modes| configs.
+For exclude rules a hybrid config has `retriever: hybrid`, the dense side's `embedder`, `mode`,
+`dim` and `truncated`, plus `bm25_mode`; e.g. `{retriever: hybrid, mode: image}` drops the
+pairings with image embeddings, `{retriever: hybrid, truncated: true}` keeps native dims only.
+Both sides reuse the same embedding set / lexical index artifacts the plain `dense` and `bm25`
+configs use (identical hashes), so nothing is rebuilt. A hybrid run's index identity hashes both
+artifact hashes plus the fusion parameters; its pipeline hash adds `retriever: hybrid` and the
+fusion parameters. bm25 and dense hashes are unchanged.
 
 A reranker entry may carry its own `queries: {sample: N}` (e.g. `{d1-2b: {input_modes: [image],
 queries: {sample: 60}}}`), overriding the experiment-level sampling for the configs it takes part
@@ -48,11 +69,13 @@ from mmrag.interfaces.types import INPUT_MODES
 EXCLUDE_AXES: frozenset[str] = frozenset(
     {
         "dataset", "chunker", "retriever", "embedder", "mode", "dim", "truncated", "reranker",
-        "reranker_mode",
+        "reranker_mode", "bm25_mode",
     }
 )  # fmt: skip
 _AXIS_ALIASES = {"model": "embedder", "rerank_mode": "reranker_mode"}
-RETRIEVERS: frozenset[str] = frozenset({"bm25", "dense"})
+RETRIEVERS: frozenset[str] = frozenset({"bm25", "dense", "hybrid"})
+DENSE_RETRIEVERS: frozenset[str] = frozenset({"dense", "hybrid"})  # need embedders
+DEFAULT_RRF_K = 60  # mirrors `mmrag.index.hybrid.DEFAULT_RRF_K` (kept import-light here)
 DEFAULT_FINAL_KS = (1, 5, 10, 20)
 NO_RERANKER = "none"
 
@@ -85,9 +108,11 @@ class EmbedderSpec:
 
 @dataclass(frozen=True)
 class RetrieverSpec:
-    name: str  # bm25 | dense
-    modes: tuple[str, ...] = ("text",)  # bm25 only: lexical index input modes
-    params: Mapping[str, Any] = field(default_factory=dict)
+    name: str  # bm25 | dense | hybrid
+    modes: tuple[str, ...] = ("text",)  # bm25 / hybrid: lexical index input modes
+    params: Mapping[str, Any] = field(default_factory=dict)  # bm25 / hybrid: lexical index params
+    # hybrid only: {"k": int, "depth": int | None, "weights": {"dense": float, "bm25": float}}
+    fusion: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -216,10 +241,43 @@ def _parse_embedder(entry: Any, where: str) -> EmbedderSpec:
     )
 
 
+def _parse_weights(value: Any, where: str) -> dict[str, float]:
+    m = _mapping(value, where)
+    _check_keys(m, {"dense", "bm25"}, where)
+    out = {"dense": 1.0, "bm25": 1.0}
+    for side, w in m.items():
+        if isinstance(w, bool) or not isinstance(w, int | float) or w < 0:
+            raise ExperimentError(f"{where}.{side}: expected a number >= 0, got {w!r}")
+        out[side] = float(w)
+    if not any(out.values()):
+        raise ExperimentError(f"{where}: at least one weight must be > 0")
+    return out
+
+
+def _parse_hybrid(params: Mapping[str, Any], where: str) -> RetrieverSpec:
+    _check_keys(params, {"k", "depth", "bm25_mode", "bm25_params", "weights"}, where)
+    raw_modes = params.get("bm25_mode", "text")
+    modes = _modes(
+        raw_modes if isinstance(raw_modes, list) else [raw_modes],
+        f"{where}.bm25_mode",
+    )
+    if len(set(modes)) != len(modes):
+        raise ExperimentError(f"{where}.bm25_mode: duplicate modes")
+    fusion: dict[str, Any] = {
+        "k": _int(params.get("k", DEFAULT_RRF_K), f"{where}.k", minimum=0),
+        "depth": _int(params["depth"], f"{where}.depth") if "depth" in params else None,
+        "weights": _parse_weights(params.get("weights", {}), f"{where}.weights"),
+    }
+    lexical = dict(_mapping(params.get("bm25_params", {}), f"{where}.bm25_params"))
+    return RetrieverSpec("hybrid", modes, lexical, fusion)
+
+
 def _parse_retriever(entry: Any, where: str) -> RetrieverSpec:
     name, params = _named(entry, where)
     if name not in RETRIEVERS:
         raise ExperimentError(f"{where}: unknown retriever {name!r}; allowed: {sorted(RETRIEVERS)}")
+    if name == "hybrid":
+        return _parse_hybrid(params, f"{where}.hybrid")
     rest = dict(params)
     modes = _modes(rest.pop("modes"), f"{where}.modes") if "modes" in rest else ("text",)
     if name == "dense" and (rest or "modes" in params):
@@ -329,8 +387,14 @@ def parse_experiment(data: Any) -> Experiment:
         _parse_embedder(e, f"embedders[{i}]")
         for i, e in enumerate(m.get("embedders", []))  # pyright: ignore[reportUnknownVariableType]
     )
-    if any(r.name == "dense" for r in retrievers) and not embedders:
-        raise ExperimentError("embedders: required when a `dense` retriever is used")
+    for i, r in enumerate(retrievers):
+        depth = r.fusion.get("depth")
+        if depth is not None and depth < candidate_k:  # the fused list must fill candidate_k
+            raise ExperimentError(
+                f"retrievers[{i}].hybrid.depth: {depth} is below candidate_k {candidate_k}"
+            )
+    if any(r.name in DENSE_RETRIEVERS for r in retrievers) and not embedders:
+        raise ExperimentError("embedders: required when a `dense` or `hybrid` retriever is used")
     experiment = Experiment(
         name=_str(m.get("name"), "name"),
         datasets=tuple(
@@ -363,7 +427,7 @@ def _require_captions_if_needed(exp: Experiment) -> None:
     for e in exp.embedders:
         modes.update(e.modes)
     for r in exp.retrievers:
-        if r.name == "bm25":
+        if r.name in ("bm25", "hybrid"):
             modes.update(r.modes)
     for rr in exp.rerankers:
         modes.update(rr.input_modes)

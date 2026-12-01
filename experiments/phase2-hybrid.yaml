@@ -1,0 +1,30 @@
+# Phase 2 WS-L: hybrid retrieval (RRF of dense + BM25) on the ViDoRe V3 datasets.
+# Dense side: the best Phase 1 first-stage configs (reports/phase1.md, no reranker, full query
+# sets): embeddinggemma-2 at its native 768 dims over page images, in each of its three input
+# modes (caption and text lead on finance_en / industrial / pharmaceuticals, image is the
+# native-image baseline). BM25 side: `bm25/text` on the same page_image chunk set, the best
+# Phase 1 lexical config. Both artifacts already exist from phase1-core (same hashes, same
+# pinned caption revision below), so this experiment only runs queries; nothing is re-embedded.
+# Compare against the phase1-core `dense` and `bm25/text` runs of the same chunk set.
+name: phase2-hybrid
+datasets: [vidore_v3_finance_en, vidore_v3_industrial, vidore_v3_pharmaceuticals]
+chunkers: [page_image]
+# Must match phase1.yaml exactly: the caption config hash keys the caption embedding sets.
+captions: {kind: "cli:muse", prompt_version: dense_v1, params: {revision: "Muse Code 1.4.24 (1.4.24-R9131.1)"}}
+embedders:
+  - {model: embeddinggemma-2, modes: [image, text, caption], dims: [768], params: {batch_size: 4, dtype: float32}}
+retrievers:
+  # Plain RRF (k = 60); each side retrieves candidate_k = 20 before fusion.
+  - {hybrid: {k: 60, bm25_mode: text}}
+  # Deeper candidate lists per side (100), fused and cut to candidate_k.
+  - {hybrid: {k: 60, depth: 100, bm25_mode: text}}
+rerankers:
+  - none
+  - bge-reranker-v2-m3
+candidate_k: 20
+final_k: [1, 5, 10, 20]
+latency: {warmup: 5, repetitions: 1, concurrency: 1}
+exclude:
+  # Rerank the text and image pairings only (as in phase1-core, caption-mode configs are not
+  # reranked).
+  - {reranker: "!none", mode: caption}

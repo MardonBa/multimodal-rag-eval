@@ -559,6 +559,9 @@ class FakeResolver(PlanHasher):
         embedder: Embedder | None,
         mode: str,
     ) -> Retriever:
+        """One side only: the executor fuses a hybrid run's two retrievers itself."""
+        if embedding_set_id is not None and lexical_index_id is not None:
+            raise ValueError("make_retriever takes one index; hybrid runs fuse two retrievers")
         if lexical_index_id is not None:
             with engine.connect() as conn:
                 idx = conn.execute(

@@ -503,3 +503,101 @@ def test_named_query_set_is_scored_instead_of_the_benchmark_set(
     with pytest.raises(LookupError, match="no query set 'nope'"):
         execute(single(query_set="nope"), engine=engine, blobs=blobs, dry_run=True,
                 resolver=FakeResolver())  # fmt: skip
+
+
+def test_hybrid_run_fuses_the_dense_and_bm25_lists(engine: Engine, blobs: BlobStore) -> None:
+    from mmrag.api.queries import get_run as api_get_run
+    from mmrag.api.queries import list_runs as api_list_runs
+    from mmrag.export.report import ReportOptions, load_from_db, render_report
+    from mmrag.index.hybrid import rrf_fuse
+    from mmrag.score import score_run
+
+    exp = single(
+        name=f"hybrid-{uuid.uuid4().hex[:6]}",
+        embedders=[{"model": "fake-embedder", "modes": ["text"], "dims": [64, 32]}],
+        retrievers=["dense", "bm25", {"hybrid": {}}],
+        rerankers=["none", {"fake-reranker": {}}],
+        exclude=[{"retriever": "!hybrid", "truncated": True}],  # hybrid gets the d32 child too
+    )
+    resolver = FakeResolver()
+    summary = execute(exp, engine=engine, blobs=blobs, resolver=resolver)
+    assert not summary.failed
+    # dense d64, bm25, hybrid d64, hybrid d32 x (none, fake-reranker)
+    assert len(summary.outcomes) == 8
+    assert all(o.status == "complete" for o in summary.outcomes)
+    # the hybrid configs reuse the dense/bm25 artifacts: one of each (+ the truncated child)
+    assert resolver.builds.count("lexical_index") == 1
+    assert resolver.builds.count("embedding_set") == 2
+
+    run_ids = {o.run_hash: o.run_id for o in summary.outcomes}
+    by_label = {
+        sp.label.split(" | ", 2)[2]: (sp, run_ids[sp.run_hash]) for sp in summary.plan.specs
+    }
+    dense_sp, dense_id = by_label["fake-embedder/text/d64 | none"]
+    bm25_sp, bm25_id = by_label["bm25/text | none"]
+    hyb_sp, hyb_id = by_label["hybrid(fake-embedder/text/d64 + bm25/text) | none"]
+    assert dense_id and bm25_id and hyb_id
+    assert hyb_sp.embedding_hash == dense_sp.embedding_hash
+    assert hyb_sp.lexical_hash == bm25_sp.lexical_hash
+
+    with engine.connect() as conn:
+        runs = {
+            r.id: r
+            for r in conn.execute(select(s.run).where(s.run.c.id.in_([dense_id, bm25_id, hyb_id])))
+        }
+        pipeline = conn.execute(
+            select(s.pipeline_config).where(
+                s.pipeline_config.c.id == runs[hyb_id].pipeline_config_id
+            )
+        ).one()
+        stages = set(
+            conn.execute(
+                select(s.run_timing.c.stage).where(s.run_timing.c.run_id == hyb_id)
+            ).scalars()
+        )
+    hyb = runs[hyb_id]
+    assert hyb.embedding_set_id is not None and hyb.lexical_index_id is not None
+    assert hyb.embedding_set_id == runs[dense_id].embedding_set_id
+    assert hyb.lexical_index_id == runs[bm25_id].lexical_index_id
+    assert runs[dense_id].lexical_index_id is None and runs[bm25_id].embedding_set_id is None
+    assert pipeline.retriever == "hybrid"
+    assert pipeline.retriever_params["fusion"] == "rrf" and pipeline.retriever_params["k"] == 60
+    assert hyb.metadata["axes"]["bm25_mode"] == "text"
+    assert hyb.metadata["fusion"] == {
+        "method": "rrf", "k": 60, "depth": 20, "weights": {"dense": 1.0, "bm25": 1.0}
+    }  # fmt: skip
+    assert stages == {"model_load", "embed_query", "search", "total"}
+
+    # every query's hybrid list is the RRF of the stored dense and bm25 lists (both depth 20)
+    def lists(run_id: int) -> dict[int, list[ScoredChunk]]:
+        out: dict[int, list[ScoredChunk]] = {}
+        for qid, stage, _rank, chunk_id, score in result_rows(engine, run_id):
+            if stage == "retrieve":
+                out.setdefault(qid, []).append(ScoredChunk(str(chunk_id), score))
+        return out
+
+    dense, bm25, hybrid = lists(dense_id), lists(bm25_id), lists(hyb_id)
+    assert set(hybrid) == set(dense) == set(bm25) and len(hybrid) == N_QUERIES
+    differs = 0
+    for qid, fused in hybrid.items():
+        expected = rrf_fuse([dense[qid], bm25[qid]], k=60, limit=20)
+        assert [c.chunk_key for c in fused] == [c.chunk_key for c in expected]
+        assert [c.score for c in fused] == pytest.approx([c.score for c in expected])
+        differs += [c.chunk_key for c in fused] != [c.chunk_key for c in dense[qid]]
+    assert differs, "fusion should reorder at least one query's dense list"
+
+    # scoring, `runs list/show`, the report and the API summaries all take hybrid runs
+    score_run(engine, hyb_id, n_boot=20)
+    row = {r.id: r for r in list_runs(engine)}[hyb_id]
+    assert "hybrid" in row.config
+    detail = show_run(engine, hyb_id)
+    assert detail is not None and "hybrid" in format_run(detail)
+    report = render_report(
+        load_from_db(engine, run_ids=[dense_id, bm25_id, hyb_id]),
+        ReportOptions(focus_embedder="fake-embedder"),
+    )
+    assert "hybrid fake-embedder/text/d64 + bm25/text" in report
+    api = {r.id: r for r in api_list_runs(engine, experiment=exp.name).items}
+    assert api[hyb_id].retriever == "hybrid" and api[hyb_id].mode == "text"
+    api_detail = api_get_run(engine, hyb_id)
+    assert api_detail is not None and api_detail.summary.retriever == "hybrid"

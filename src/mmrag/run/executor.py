@@ -18,6 +18,10 @@ query and repetition: `embed_query` -> `search(candidate_k)` -> `rerank` -> `tot
   completely is skipped ("captions incomplete: X/Y pages (run `mmrag caption run ...`)").
 - `queries: {sample: N, seed: S}` (experiment level or per reranker) runs a deterministic
   sample of the query set; it is part of the run hash and stored in `run.metadata["queries"]`.
+- `hybrid` builds (or reuses) both the embedding set and the lexical index, records both ids on
+  the `run` row, and wraps the resolver's dense and BM25 retrievers in `HybridRetriever` (RRF).
+  `embed_query` is the dense side's query embedding; `search` covers both index lookups plus the
+  fusion (`run_timing.stage` allows no sub-stages, so they are not split out).
 """
 
 from __future__ import annotations
@@ -246,7 +250,7 @@ class Executor:
             lambda: r.build_chunk_set(self.engine, ds, spec.chunker),
         )
         embedding_set_id = lexical_index_id = None
-        if spec.retriever == "dense" and embedder_spec is not None:
+        if spec.retriever in ("dense", "hybrid") and embedder_spec is not None:
             parent = self._memoized(
                 ("embedding_set", str(chunk_set_id), spec.parent_embedding_hash or ""),
                 lambda: r.build_embedding_set(
@@ -266,11 +270,15 @@ class Executor:
                     lambda: r.derive_truncated(self.engine, parent, dim),
                 )
             self._check_dim(embedder_spec, spec.dim, parent, embedding_set_id)
-        else:
+        if spec.lexical_hash is not None:  # bm25, or the BM25 side of a hybrid
             lexical_index_id = self._memoized(
-                ("lexical", str(chunk_set_id), spec.lexical_hash or ""),
+                ("lexical", str(chunk_set_id), spec.lexical_hash),
                 lambda: r.build_lexical_index(
-                    self.engine, chunk_set_id, spec.mode, spec.lexical_params, enrichment
+                    self.engine,
+                    chunk_set_id,
+                    spec.lexical_input_mode,
+                    spec.lexical_params,
+                    enrichment,
                 ),
             )
         return _Prepared(ref, chunk_set_id, embedding_set_id, lexical_index_id, enrichment)
@@ -335,7 +343,14 @@ class Executor:
                 pg_insert(s.pipeline_config)
                 .values(
                     retriever=spec.retriever,
-                    retriever_params={"first_k": spec.candidate_k},
+                    retriever_params={
+                        "first_k": spec.candidate_k,
+                        **(
+                            {"fusion": "rrf", **spec.fusion, "bm25_mode": spec.lexical_input_mode}
+                            if spec.retriever == "hybrid"
+                            else {}
+                        ),
+                    },
                     reranker_model_id=model_id,
                     reranker_params={
                         "name": rr.name,
@@ -385,6 +400,8 @@ class Executor:
         }
         if spec.query_set is not None:
             meta["query_set"] = spec.query_set
+        if spec.retriever == "hybrid":
+            meta["fusion"] = {"method": "rrf", **spec.fusion}
         with self.engine.begin() as conn:
             run_id = conn.execute(
                 insert(s.run)
@@ -419,7 +436,7 @@ class Executor:
         embedder: _PrimedEmbedder | None = None
         embedder_ms = reranker_ms = 0.0
         embed_model: ModelSpec | None = None
-        if spec.retriever == "dense" and spec.embedder is not None:
+        if spec.retriever in ("dense", "hybrid") and spec.embedder is not None:
             key = json.dumps([spec.embedder.model, dict(spec.embedder.params)], sort_keys=True)
             cached = self._cache.embedder
             if cached is None or cached[0] != key:
@@ -457,13 +474,7 @@ class Executor:
             _, reranker, reranker_ms = self._cache.reranker  # pyright: ignore[reportGeneralTypeIssues]
             rr_model = self.resolver.model_spec(spec.reranker.name)
         t0 = now_ns()
-        retriever = self.resolver.make_retriever(
-            self.engine,
-            embedding_set_id=prep.embedding_set_id,
-            lexical_index_id=prep.lexical_index_id,
-            embedder=embedder,
-            mode=spec.mode,
-        )
+        retriever = self._make_retriever(spec, prep, embedder)
         load_ms = embedder_ms + reranker_ms + elapsed_ms(t0, now_ns())
         return _Components(
             embedder=embedder,
@@ -472,6 +483,43 @@ class Executor:
             load_ms=load_ms,
             embed_network=_is_network(embedder, embed_model) if embedder else False,
             rerank_network=_is_network(reranker, rr_model) if reranker else False,
+        )
+
+    def _make_retriever(
+        self, spec: RunSpec, prep: _Prepared, embedder: _PrimedEmbedder | None
+    ) -> Retriever:
+        if spec.retriever != "hybrid":
+            return self.resolver.make_retriever(
+                self.engine,
+                embedding_set_id=prep.embedding_set_id,
+                lexical_index_id=prep.lexical_index_id,
+                embedder=embedder,
+                mode=spec.mode,
+            )
+        from mmrag.index.hybrid import HybridRetriever
+
+        if prep.embedding_set_id is None or prep.lexical_index_id is None:
+            raise BuildError("a hybrid run needs both an embedding set and a lexical index")
+        dense = self.resolver.make_retriever(
+            self.engine,
+            embedding_set_id=prep.embedding_set_id,
+            lexical_index_id=None,
+            embedder=embedder,
+            mode=spec.mode,
+        )
+        lexical = self.resolver.make_retriever(
+            self.engine,
+            embedding_set_id=None,
+            lexical_index_id=prep.lexical_index_id,
+            embedder=None,
+            mode=spec.lexical_input_mode,
+        )
+        return HybridRetriever(
+            dense,
+            lexical,
+            rrf_k=int(spec.fusion["k"]),
+            depth=int(spec.fusion["depth"]),
+            weights=spec.fusion["weights"],
         )
 
     def _rerank_depth(self, spec: RunSpec, prep: _Prepared) -> int:

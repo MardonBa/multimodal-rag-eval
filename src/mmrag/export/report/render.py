@@ -6,6 +6,7 @@ blocks, which GitHub renders; every chart is accompanied by the same numbers as 
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -69,10 +70,22 @@ def _final_stage(run: Row) -> str:
 
 
 def _index_label(run: Row) -> str:
+    dim = f"/d{run['dim']}" if run["dim"] else ""
     if run["retriever"] == "dense":
-        dim = f"/d{run['dim']}" if run["dim"] else ""
         return f"dense {run['embedder']}/{run['mode']}{dim}"
+    if run["retriever"] == "hybrid":  # `mode` is the dense side's; the BM25 mode is in the axes
+        bm25_mode = _axes(run).get("bm25_mode") or "?"
+        return f"hybrid {run['embedder']}/{run['mode']}{dim} + bm25/{bm25_mode}"
     return f"{run['retriever']}/{run['mode']}"
+
+
+def _axes(run: Row) -> dict[str, Any]:
+    try:
+        meta = json.loads(run.get("metadata_json") or "{}")
+    except (TypeError, ValueError):
+        return {}
+    axes = meta.get("axes") if isinstance(meta, dict) else None
+    return axes if isinstance(axes, dict) else {}  # pyright: ignore[reportUnknownVariableType]
 
 
 def _pipeline(run: Row) -> str:

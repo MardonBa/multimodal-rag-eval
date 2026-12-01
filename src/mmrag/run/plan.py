@@ -12,6 +12,12 @@ every `final_k` (`score_run(ks=...)`). That is cheaper than one pipeline config 
 identical numbers, because top-k of a stored ranking is the ranking truncated. The `final_k`
 column of `pipeline_config` therefore holds the stored depth (`candidate_k`), and the k list
 is kept in `run.metadata`, not in any hash.
+
+Hybrid (`retriever: hybrid`): a spec carries both the dense side (`embedder`, `mode`, `dim`,
+`embedding_hash`) and the BM25 side (`lexical_mode`, `lexical_hash`), each hashed exactly as the
+plain `dense` / `bm25` configs hash them so the artifacts are shared. The run's index identity is
+`hybrid_index_hash(embedding_hash, lexical_hash, fusion)`; `fusion` (RRF k, resolved depth,
+weights) also goes into the pipeline hash. bm25 and dense hashes are unchanged.
 """
 
 from __future__ import annotations
@@ -27,6 +33,7 @@ from sqlalchemy import Engine, func, select
 from mmrag.core.hashing import config_hash
 from mmrag.db import schema as s
 from mmrag.run.experiment import (
+    DEFAULT_RRF_K,
     NO_RERANKER,
     CaptionSpec,
     ChunkerSpec,
@@ -157,10 +164,10 @@ class RunSpec:
     index: int
     dataset: str
     chunker: ChunkerSpec
-    retriever: str  # bm25 | dense
-    mode: str  # input mode of the searched index
-    embedder: EmbedderSpec | None  # dense only
-    dim: int | None  # dense only; None = native
+    retriever: str  # bm25 | dense | hybrid
+    mode: str  # input mode of the searched index (hybrid: of the dense side)
+    embedder: EmbedderSpec | None  # dense / hybrid
+    dim: int | None  # dense / hybrid; None = native
     truncated: bool  # dim < native_dim -> child embedding set
     reranker: RerankerSpec
     reranker_mode: str | None  # None for `none`
@@ -171,21 +178,34 @@ class RunSpec:
     chunk_set_hash: str
     enrichment_hash: str | None
     parent_embedding_hash: str | None  # native set (== embedding_hash unless truncated)
-    embedding_hash: str | None  # the set that is searched (dense)
-    lexical_hash: str | None  # bm25
+    embedding_hash: str | None  # the set that is searched (dense / hybrid)
+    lexical_hash: str | None  # bm25 / hybrid
     pipeline_hash: str
     run_hash: str
     skip_reason: str | None = None
     lexical_params: Mapping[str, Any] = field(default_factory=dict)
     queries: QuerySampling | None = None
     query_set: str | None = None  # None = the dataset's benchmark query set
+    lexical_mode: str | None = None  # hybrid: input mode of the BM25 side
+    fusion: Mapping[str, Any] = field(default_factory=dict)  # hybrid: k, depth, weights
+
+    @property
+    def lexical_input_mode(self) -> str:
+        """Input mode of the lexical index (bm25: `mode`; hybrid: `lexical_mode`)."""
+        return self.lexical_mode or self.mode
 
     @property
     def label(self) -> str:
         dataset = self.dataset if self.query_set is None else f"{self.dataset}/{self.query_set}"
         parts = [dataset, self.chunker.name]
-        if self.retriever == "dense" and self.embedder is not None:
-            parts.append(f"{self.embedder.model}/{self.mode}/d{self.dim or 'native'}")
+        dense = (
+            f"{self.embedder.model}/{self.mode}/d{self.dim or 'native'}" if self.embedder else ""
+        )
+        if self.retriever == "hybrid":
+            tag = _fusion_tag(self.fusion, self.candidate_k)
+            parts.append(f"hybrid{tag}({dense} + bm25/{self.lexical_input_mode})")
+        elif self.retriever == "dense" and self.embedder is not None:
+            parts.append(dense)
         else:
             parts.append(f"bm25/{self.mode}")
         parts.append(
@@ -210,7 +230,22 @@ class RunSpec:
         }
         if self.query_set is not None:  # benchmark-set runs keep their original axes
             axes["query_set"] = self.query_set
+        if self.retriever == "hybrid":  # bm25/dense runs keep their original axes
+            axes["bm25_mode"] = self.lexical_input_mode
         return axes
+
+
+def _fusion_tag(fusion: Mapping[str, Any], candidate_k: int) -> str:
+    """`[k=30,depth=100]` for non-default fusion parameters ('' for plain RRF)."""
+    tags: list[str] = []
+    if fusion.get("k", DEFAULT_RRF_K) != DEFAULT_RRF_K:
+        tags.append(f"k={fusion['k']}")
+    if fusion.get("depth", candidate_k) != candidate_k:
+        tags.append(f"depth={fusion['depth']}")
+    weights = fusion.get("weights") or {}
+    if any(float(w) != 1.0 for w in weights.values()):
+        tags.append("w=" + "/".join(f"{weights[s]:g}" for s in ("dense", "bm25")))
+    return f"[{','.join(tags)}]" if tags else ""
 
 
 def is_excluded(axes: Mapping[str, Any], rules: Iterable[Mapping[str, tuple[str, ...]]]) -> bool:
@@ -254,14 +289,41 @@ def run_hash_for(
 
 
 def pipeline_hash_for(
-    retriever: str, reranker: RerankerSpec, reranker_mode: str | None, candidate_k: int
+    retriever: str,
+    reranker: RerankerSpec,
+    reranker_mode: str | None,
+    candidate_k: int,
+    retriever_params: Mapping[str, Any] | None = None,
 ) -> str:
+    params: dict[str, Any] = {
+        "retriever": retriever, "first_k": candidate_k,
+        "reranker": reranker.name, "reranker_params": reranker.params,
+        "reranker_mode": reranker_mode, "candidate_k": candidate_k,
+    }  # fmt: skip
+    if retriever_params is not None:  # bm25/dense pipelines keep their hashes
+        params["retriever_params"] = retriever_params
+    return config_hash("pipeline", HASH_VERSION, params)
+
+
+def hybrid_index_hash(embedding_hash: str, lexical_hash: str, fusion: Mapping[str, Any]) -> str:
+    """Index identity of a hybrid run: both artifacts plus the fusion parameters."""
     return config_hash(
-        "pipeline", HASH_VERSION,
-        {"retriever": retriever, "first_k": candidate_k,
-         "reranker": reranker.name, "reranker_params": reranker.params,
-         "reranker_mode": reranker_mode, "candidate_k": candidate_k},
+        "hybrid_index", HASH_VERSION, {"fusion": "rrf", **fusion},
+        {"embedding_set": embedding_hash, "lexical_index": lexical_hash},
     )  # fmt: skip
+
+
+def resolve_fusion(fusion: Mapping[str, Any], candidate_k: int) -> dict[str, Any]:
+    """Fusion parameters with the default depth (`candidate_k`) filled in, as hashed."""
+    weights = dict(fusion.get("weights") or {})
+    return {
+        "k": int(fusion.get("k", DEFAULT_RRF_K)),
+        "depth": int(fusion.get("depth") or candidate_k),
+        "weights": {
+            "dense": float(weights.get("dense", 1.0)),
+            "bm25": float(weights.get("bm25", 1.0)),
+        },
+    }
 
 
 def expand(
@@ -287,7 +349,7 @@ def expand(
         version = versions.get(dataset, UNINGESTED)
         cs_hash = h.chunk_set_hash(dataset, version, chunker)
         for retriever in exp.retrievers:
-            for embedder, mode, dim in _index_axes(exp, retriever.name, retriever.modes):
+            for embedder, mode, dim, lex_mode in _index_axes(exp, retriever.name, retriever.modes):
                 for reranker in exp.rerankers:
                     rr_modes: Sequence[str | None] = (
                         [None] if reranker.name == NO_RERANKER else reranker.input_modes
@@ -304,12 +366,14 @@ def expand(
                             "reranker_mode": rr_mode,
                             "truncated": _is_truncated(embedder, dim),
                         }
+                        if lex_mode is not None:
+                            axes["bm25_mode"] = lex_mode
                         if is_excluded(axes, exp.exclude):
                             continue
                         spec = _build_spec(
                             exp, h, len(specs), dataset, version, chunker, cs_hash, enrichment,
                             caption_skip, retriever.name, retriever.params, mode, embedder, dim,
-                            reranker, rr_mode,
+                            reranker, rr_mode, lex_mode, retriever.fusion,
                         )  # fmt: skip
                         specs.setdefault(spec.run_hash, spec)
     return list(specs.values())
@@ -326,15 +390,18 @@ def _is_truncated(embedder: EmbedderSpec | None, dim: int | None) -> bool:
 
 def _index_axes(
     exp: Experiment, retriever: str, bm25_modes: tuple[str, ...]
-) -> Iterable[tuple[EmbedderSpec | None, str, int | None]]:
+) -> Iterable[tuple[EmbedderSpec | None, str, int | None, str | None]]:
+    """(embedder, mode, dim, lexical mode); the last is set for hybrid only."""
     if retriever == "bm25":
         for mode in bm25_modes:
-            yield None, mode, None
+            yield None, mode, None, None
         return
+    lexical: Sequence[str | None] = bm25_modes if retriever == "hybrid" else (None,)
     for embedder in exp.embedders:
         for mode in embedder.modes:
             for dim in embedder.dims or (None,):
-                yield embedder, mode, dim
+                for lex_mode in lexical:
+                    yield embedder, mode, dim, lex_mode
 
 
 def _build_spec(
@@ -354,21 +421,32 @@ def _build_spec(
     dim: int | None,
     reranker: RerankerSpec,
     rr_mode: str | None,
+    lex_mode: str | None = None,
+    fusion_params: Mapping[str, Any] | None = None,
 ) -> RunSpec:
-    uses_captions = mode in CAPTION_MODES or rr_mode in CAPTION_MODES
+    uses_captions = mode in CAPTION_MODES or rr_mode in CAPTION_MODES or lex_mode in CAPTION_MODES
     enr = enrichment if uses_captions else None
     parent_hash = embedding_hash = lexical_hash = None
     truncated = _is_truncated(embedder, dim)
-    if retriever == "dense" and embedder is not None:
+    fusion: dict[str, Any] = {}
+    index_hash = ""
+    if retriever in ("dense", "hybrid") and embedder is not None:
         parent_hash = h.embedding_set_hash(cs_hash, embedder, mode, enr)
         embedding_hash = (
             h.truncated_hash(parent_hash, mode, dim) if truncated and dim else parent_hash
         )
         index_hash = embedding_hash
-    else:
+    if retriever == "hybrid":
+        assert embedding_hash is not None and lex_mode is not None
+        lexical_hash = h.lexical_index_hash(cs_hash, lex_mode, retriever_params, enr)
+        fusion = resolve_fusion(fusion_params or {}, exp.candidate_k)
+        index_hash = hybrid_index_hash(embedding_hash, lexical_hash, fusion)
+    elif embedding_hash is None:
         lexical_hash = h.lexical_index_hash(cs_hash, mode, retriever_params, enr)
         index_hash = lexical_hash
-    pipeline = pipeline_hash_for(retriever, reranker, rr_mode, exp.candidate_k)
+    pipeline = pipeline_hash_for(
+        retriever, reranker, rr_mode, exp.candidate_k, fusion if retriever == "hybrid" else None
+    )
     sampling = reranker.queries or exp.queries
 
     skip = None
@@ -405,6 +483,8 @@ def _build_spec(
         lexical_params=dict(retriever_params),
         queries=sampling,
         query_set=exp.query_set,
+        lexical_mode=lex_mode,
+        fusion=fusion,
     )
 
 
@@ -496,7 +576,8 @@ def build_plan(
             add("embedding_set", sp.embedding_hash, f"{label}/d{sp.dim or 'native'}", sp.dataset,
                 _status(engine, s.embedding_set, sp.embedding_hash))  # fmt: skip
         if sp.lexical_hash:
-            add("lexical_index", sp.lexical_hash, f"{base}/bm25/{sp.mode}", sp.dataset,
+            add("lexical_index", sp.lexical_hash, f"{base}/bm25/{sp.lexical_input_mode}",
+                sp.dataset,
                 _status(engine, s.lexical_index, sp.lexical_hash))  # fmt: skip
 
     run_status: dict[str, str] = {}
