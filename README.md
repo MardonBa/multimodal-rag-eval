@@ -217,4 +217,4 @@ Pillow versions, so commit the regenerated files.
 
 ## License
 
-Not yet chosen. The `tiny_mm` fixture is synthetic and released as CC0.
+Code: [MIT](LICENSE). The `tiny_mm` fixture is synthetic and released as CC0. The ViDoRe and BEIR datasets and the models keep their own licenses; the published caption set is CC BY 4.0.
