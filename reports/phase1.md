@@ -2,7 +2,7 @@
 
 ## Headline: nDCG@10 per dataset and pipeline
 
-Relevance policy `page`; final stage (reranked when a reranker is part of the pipeline). nDCG@10 with a 95% bootstrap CI over queries. Recall@Budget is evidence recall within 4000 tokens (an image chunk costs a fixed number of tokens). Queries is how many queries the run scored: sampled runs score fewer, so compare them only with runs on the same sample.
+Relevance policy `page`; final stage (reranked when a reranker is part of the pipeline). nDCG@10 with a 95% bootstrap CI over queries. Recall@Budget is evidence recall within 4000 tokens (an image chunk costs a fixed number of tokens). The main table ranks runs that scored the dataset's full query set; runs on query samples (latency suites) are listed separately below it.
 
 ### scifact
 
@@ -27,24 +27,9 @@ Relevance policy `page`; final stage (reranked when a reranker is part of the pi
 
 | Pipeline | nDCG@10 [95% CI] | Evidence Recall@10 | MRR | Recall@Budget | Queries | Run |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (text) | 0.653 [0.530, 0.772] | 0.714 | 0.800 | 0.650 | 20 | 177 |
-| page_image \| dense embeddinggemma-2/text/d768 | 0.623 [0.541, 0.702] | 0.705 | 0.781 | 0.557 | 50 | 151 |
-| page_image \| dense embeddinggemma-2/text/d256 + d1-2b (text) | 0.618 [0.489, 0.742] | 0.751 | 0.703 | 0.594 | 20 | 180 |
 | page_image \| dense embeddinggemma-2/text/d768 + d1-2b (text) | 0.614 [0.579, 0.649] | 0.677 | 0.782 | 0.544 | 309 | 36 |
-| page_image \| dense embeddinggemma-2/text/d768 + bge-reranker-v2-m3 (text) | 0.612 [0.536, 0.691] | 0.693 | 0.765 | 0.570 | 50 | 152 |
-| page_image \| dense embeddinggemma-2/text/d768 + d1-2b (text) | 0.610 [0.486, 0.736] | 0.746 | 0.709 | 0.521 | 20 | 179 |
-| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (image) | 0.607 [0.529, 0.677] | 0.654 | 0.804 | 0.530 | 60 | 136 |
-| page_image \| dense embeddinggemma-2/text/d256 + bge-reranker-v2-m3 (text) | 0.602 [0.524, 0.687] | 0.668 | 0.774 | 0.560 | 50 | 154 |
-| page_image \| dense embeddinggemma-2/image/d256 + d1-2b (text) | 0.588 [0.472, 0.711] | 0.652 | 0.767 | 0.588 | 20 | 178 |
-| page_image \| dense embeddinggemma-2/image/d768 + bge-reranker-v2-m3 (text) | 0.586 [0.506, 0.667] | 0.636 | 0.779 | 0.532 | 50 | 148 |
-| page_image \| dense embeddinggemma-2/text/d256 | 0.582 [0.497, 0.661] | 0.653 | 0.773 | 0.495 | 50 | 153 |
-| page_image \| bm25/text + d1-2b (image) | 0.582 [0.509, 0.646] | 0.673 | 0.747 | 0.498 | 60 | 138 |
 | page_image \| bm25/text + d1-2b (text) | 0.577 [0.540, 0.612] | 0.630 | 0.768 | 0.518 | 309 | 45 |
-| page_image \| bm25/text + bge-reranker-v2-m3 (text) | 0.575 [0.486, 0.651] | 0.639 | 0.751 | 0.513 | 50 | 156 |
 | page_image \| dense embeddinggemma-2/image/d768 + d1-2b (text) | 0.566 [0.533, 0.602] | 0.611 | 0.755 | 0.502 | 309 | 30 |
-| page_image \| bm25/text | 0.561 [0.486, 0.636] | 0.616 | 0.735 | 0.496 | 60 | 137 |
-| page_image \| dense embeddinggemma-2/image/d256 + bge-reranker-v2-m3 (text) | 0.553 [0.457, 0.639] | 0.600 | 0.730 | 0.505 | 50 | 150 |
-| page_image \| bm25/text | 0.549 [0.459, 0.636] | 0.603 | 0.727 | 0.490 | 50 | 155 |
 | page_image \| dense embeddinggemma-2/text/d768 + bge-reranker-v2-m3 (text) | 0.548 [0.515, 0.583] | 0.621 | 0.700 | 0.486 | 309 | 35 |
 | page_image \| dense embeddinggemma-2/caption/d768 | 0.543 [0.507, 0.580] | 0.612 | 0.695 | 0.485 | 309 | 52 |
 | page_image \| bm25/text + bge-reranker-v2-m3 (text) | 0.537 [0.500, 0.576] | 0.599 | 0.711 | 0.475 | 309 | 44 |
@@ -52,16 +37,12 @@ Relevance policy `page`; final stage (reranked when a reranker is part of the pi
 | page_image \| dense embeddinggemma-2/text/d768 | 0.527 [0.494, 0.561] | 0.623 | 0.680 | 0.485 | 309 | 34 |
 | page_image \| dense embeddinggemma-2/text/d512 | 0.521 [0.487, 0.556] | 0.615 | 0.671 | 0.476 | 309 | 37 |
 | page_image \| dense embeddinggemma-2/image/d768 + bge-reranker-v2-m3 (text) | 0.517 [0.482, 0.556] | 0.578 | 0.684 | 0.459 | 309 | 28 |
-| page_image \| dense embeddinggemma-2/image/d768 | 0.513 [0.421, 0.607] | 0.570 | 0.713 | 0.437 | 50 | 147 |
-| page_image \| bm25/text + d1-2b (text) | 0.511 [0.377, 0.646] | 0.654 | 0.643 | 0.487 | 20 | 181 |
-| page_image \| dense embeddinggemma-2/image/d768 | 0.510 [0.427, 0.590] | 0.566 | 0.719 | 0.444 | 60 | 135 |
 | page_image \| dense embeddinggemma-2/caption/d256 | 0.492 [0.458, 0.527] | 0.586 | 0.627 | 0.438 | 309 | 41 |
 | page_image \| dense embeddinggemma-2/text/d256 | 0.487 [0.454, 0.523] | 0.583 | 0.650 | 0.435 | 309 | 38 |
 | fixed_tokens \| dense embeddinggemma-2/text/d768 | 0.485 [0.453, 0.519] | 0.573 | 0.665 | 0.559 | 309 | 54 |
 | fixed_tokens \| dense embeddinggemma-2/text/d512 | 0.477 [0.445, 0.512] | 0.569 | 0.649 | 0.554 | 309 | 55 |
 | page_image \| bm25/caption | 0.476 [0.439, 0.514] | 0.567 | 0.618 | 0.426 | 309 | 53 |
 | page_image \| bm25/text | 0.467 [0.430, 0.504] | 0.556 | 0.610 | 0.424 | 309 | 43 |
-| page_image \| dense embeddinggemma-2/image/d256 | 0.459 [0.364, 0.553] | 0.502 | 0.641 | 0.402 | 50 | 149 |
 | page_image \| dense embeddinggemma-2/image/d768 | 0.445 [0.411, 0.483] | 0.534 | 0.603 | 0.401 | 309 | 27 |
 | page_image \| dense embeddinggemma-2/image/d512 | 0.443 [0.406, 0.480] | 0.534 | 0.595 | 0.400 | 309 | 31 |
 | fixed_tokens \| dense embeddinggemma-2/text/d256 | 0.442 [0.409, 0.476] | 0.528 | 0.609 | 0.516 | 309 | 56 |
@@ -77,45 +58,49 @@ Relevance policy `page`; final stage (reranked when a reranker is part of the pi
 | fixed_tokens \| dense embeddinggemma-2/caption/d128 | 0.341 [0.304, 0.378] | 0.403 | 0.522 | 0.384 | 309 | 61 |
 | page_image \| dense embeddinggemma-2/image/d128 | 0.308 [0.275, 0.342] | 0.383 | 0.434 | 0.276 | 309 | 33 |
 
+Runs on query samples (20, 50, 60 queries), ranked only against each other: a sample's score is not comparable with the full set's.
+
+| Pipeline | nDCG@10 [95% CI] | Evidence Recall@10 | MRR | Recall@Budget | Queries | Run |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (image) | 0.607 [0.529, 0.677] | 0.654 | 0.804 | 0.530 | 60 | 136 |
+| page_image \| bm25/text + d1-2b (image) | 0.582 [0.509, 0.646] | 0.673 | 0.747 | 0.498 | 60 | 138 |
+| page_image \| bm25/text | 0.561 [0.486, 0.636] | 0.616 | 0.735 | 0.496 | 60 | 137 |
+| page_image \| dense embeddinggemma-2/image/d768 | 0.510 [0.427, 0.590] | 0.566 | 0.719 | 0.444 | 60 | 135 |
+| page_image \| dense embeddinggemma-2/text/d768 | 0.623 [0.541, 0.702] | 0.705 | 0.781 | 0.557 | 50 | 151 |
+| page_image \| dense embeddinggemma-2/text/d768 + bge-reranker-v2-m3 (text) | 0.612 [0.536, 0.691] | 0.693 | 0.765 | 0.570 | 50 | 152 |
+| page_image \| dense embeddinggemma-2/text/d256 + bge-reranker-v2-m3 (text) | 0.602 [0.524, 0.687] | 0.668 | 0.774 | 0.560 | 50 | 154 |
+| page_image \| dense embeddinggemma-2/image/d768 + bge-reranker-v2-m3 (text) | 0.586 [0.506, 0.667] | 0.636 | 0.779 | 0.532 | 50 | 148 |
+| page_image \| dense embeddinggemma-2/text/d256 | 0.582 [0.497, 0.661] | 0.653 | 0.773 | 0.495 | 50 | 153 |
+| page_image \| bm25/text + bge-reranker-v2-m3 (text) | 0.575 [0.486, 0.651] | 0.639 | 0.751 | 0.513 | 50 | 156 |
+| page_image \| dense embeddinggemma-2/image/d256 + bge-reranker-v2-m3 (text) | 0.553 [0.457, 0.639] | 0.600 | 0.730 | 0.505 | 50 | 150 |
+| page_image \| bm25/text | 0.549 [0.459, 0.636] | 0.603 | 0.727 | 0.490 | 50 | 155 |
+| page_image \| dense embeddinggemma-2/image/d768 | 0.513 [0.421, 0.607] | 0.570 | 0.713 | 0.437 | 50 | 147 |
+| page_image \| dense embeddinggemma-2/image/d256 | 0.459 [0.364, 0.553] | 0.502 | 0.641 | 0.402 | 50 | 149 |
+| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (text) | 0.653 [0.530, 0.772] | 0.714 | 0.800 | 0.650 | 20 | 177 |
+| page_image \| dense embeddinggemma-2/text/d256 + d1-2b (text) | 0.618 [0.489, 0.742] | 0.751 | 0.703 | 0.594 | 20 | 180 |
+| page_image \| dense embeddinggemma-2/text/d768 + d1-2b (text) | 0.610 [0.486, 0.736] | 0.746 | 0.709 | 0.521 | 20 | 179 |
+| page_image \| dense embeddinggemma-2/image/d256 + d1-2b (text) | 0.588 [0.472, 0.711] | 0.652 | 0.767 | 0.588 | 20 | 178 |
+| page_image \| bm25/text + d1-2b (text) | 0.511 [0.377, 0.646] | 0.654 | 0.643 | 0.487 | 20 | 181 |
+
 ### vidore_v3_industrial
 
 | Pipeline | nDCG@10 [95% CI] | Evidence Recall@10 | MRR | Recall@Budget | Queries | Run |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| page_image \| bm25/text + d1-2b (text) | 0.579 [0.425, 0.739] | 0.598 | 0.776 | 0.510 | 20 | 186 |
-| page_image \| bm25/text + bge-reranker-v2-m3 (text) | 0.488 [0.378, 0.595] | 0.548 | 0.614 | 0.437 | 50 | 166 |
 | page_image \| bm25/text + bge-reranker-v2-m3 (text) | 0.470 [0.428, 0.514] | 0.530 | 0.614 | 0.423 | 283 | 78 |
-| page_image \| bm25/text + d1-2b (image) | 0.468 [0.376, 0.556] | 0.528 | 0.600 | 0.452 | 60 | 142 |
-| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (text) | 0.461 [0.316, 0.609] | 0.504 | 0.647 | 0.402 | 20 | 182 |
-| page_image \| dense embeddinggemma-2/text/d768 + d1-2b (text) | 0.461 [0.314, 0.608] | 0.518 | 0.655 | 0.388 | 20 | 184 |
 | page_image \| dense embeddinggemma-2/text/d768 + bge-reranker-v2-m3 (text) | 0.453 [0.412, 0.495] | 0.507 | 0.610 | 0.416 | 283 | 70 |
-| page_image \| bm25/text + d1-2b (text) | 0.448 [0.372, 0.528] | 0.482 | 0.574 | 0.401 | 100 | 131 |
 | page_image \| dense embeddinggemma-2/image/d768 + bge-reranker-v2-m3 (text) | 0.443 [0.399, 0.486] | 0.488 | 0.599 | 0.394 | 283 | 65 |
-| page_image \| dense embeddinggemma-2/image/d256 + d1-2b (text) | 0.439 [0.280, 0.609] | 0.426 | 0.689 | 0.369 | 20 | 183 |
-| page_image \| dense embeddinggemma-2/image/d768 + bge-reranker-v2-m3 (text) | 0.433 [0.333, 0.536] | 0.477 | 0.594 | 0.383 | 50 | 158 |
 | page_image \| bm25/caption | 0.431 [0.392, 0.476] | 0.507 | 0.559 | 0.390 | 283 | 79 |
-| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (image) | 0.430 [0.338, 0.521] | 0.461 | 0.596 | 0.380 | 60 | 140 |
 | page_image \| bm25/text | 0.428 [0.388, 0.474] | 0.504 | 0.547 | 0.394 | 283 | 49 |
-| page_image \| dense embeddinggemma-2/text/d768 + bge-reranker-v2-m3 (text) | 0.425 [0.328, 0.526] | 0.484 | 0.571 | 0.382 | 50 | 162 |
 | fixed_tokens \| bm25/text | 0.424 [0.384, 0.467] | 0.505 | 0.542 | 0.497 | 283 | 88 |
-| page_image \| dense embeddinggemma-2/text/d256 + bge-reranker-v2-m3 (text) | 0.416 [0.315, 0.516] | 0.477 | 0.527 | 0.392 | 50 | 164 |
-| page_image \| dense embeddinggemma-2/text/d256 + d1-2b (text) | 0.414 [0.264, 0.570] | 0.469 | 0.639 | 0.429 | 20 | 185 |
-| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (text) | 0.411 [0.344, 0.488] | 0.449 | 0.557 | 0.383 | 100 | 129 |
-| page_image \| dense embeddinggemma-2/text/d768 + d1-2b (text) | 0.406 [0.339, 0.476] | 0.450 | 0.561 | 0.367 | 100 | 130 |
-| page_image \| bm25/text | 0.405 [0.307, 0.510] | 0.509 | 0.483 | 0.397 | 50 | 165 |
 | page_image \| dense embeddinggemma-2/caption/d768 | 0.403 [0.362, 0.442] | 0.487 | 0.538 | 0.362 | 283 | 74 |
 | page_image \| dense embeddinggemma-2/caption/d512 | 0.396 [0.356, 0.437] | 0.471 | 0.536 | 0.354 | 283 | 75 |
 | fixed_tokens \| dense embeddinggemma-2/text/d768 | 0.387 [0.348, 0.428] | 0.467 | 0.533 | 0.482 | 283 | 80 |
-| page_image \| dense embeddinggemma-2/image/d256 + bge-reranker-v2-m3 (text) | 0.387 [0.287, 0.493] | 0.416 | 0.525 | 0.357 | 50 | 160 |
 | page_image \| dense embeddinggemma-2/text/d768 | 0.387 [0.347, 0.426] | 0.473 | 0.511 | 0.356 | 283 | 69 |
 | fixed_tokens \| dense embeddinggemma-2/text/d512 | 0.387 [0.348, 0.427] | 0.471 | 0.528 | 0.481 | 283 | 81 |
-| page_image \| bm25/text | 0.385 [0.295, 0.475] | 0.486 | 0.471 | 0.369 | 60 | 141 |
 | page_image \| dense embeddinggemma-2/text/d512 | 0.384 [0.345, 0.422] | 0.473 | 0.506 | 0.347 | 283 | 71 |
 | fixed_tokens \| bm25/caption | 0.378 [0.340, 0.423] | 0.441 | 0.515 | 0.444 | 283 | 89 |
-| page_image \| dense embeddinggemma-2/text/d768 | 0.371 [0.274, 0.468] | 0.446 | 0.454 | 0.382 | 50 | 161 |
 | page_image \| dense embeddinggemma-2/image/d768 | 0.371 [0.332, 0.411] | 0.454 | 0.474 | 0.340 | 283 | 64 |
-| page_image \| dense embeddinggemma-2/image/d768 | 0.367 [0.267, 0.470] | 0.423 | 0.469 | 0.320 | 50 | 157 |
 | page_image \| dense embeddinggemma-2/caption/d256 | 0.360 [0.320, 0.400] | 0.443 | 0.494 | 0.333 | 283 | 76 |
-| page_image \| dense embeddinggemma-2/image/d768 | 0.357 [0.265, 0.450] | 0.414 | 0.445 | 0.300 | 60 | 139 |
 | fixed_tokens \| dense embeddinggemma-2/text/d256 | 0.355 [0.316, 0.396] | 0.429 | 0.491 | 0.443 | 283 | 82 |
 | fixed_tokens \| dense embeddinggemma-2/caption/d768 | 0.354 [0.313, 0.396] | 0.427 | 0.505 | 0.428 | 283 | 84 |
 | page_image \| dense embeddinggemma-2/text/d256 | 0.354 [0.317, 0.393] | 0.445 | 0.470 | 0.308 | 283 | 72 |
@@ -123,42 +108,51 @@ Relevance policy `page`; final stage (reranked when a reranker is part of the pi
 | fixed_tokens \| dense embeddinggemma-2/caption/d512 | 0.351 [0.311, 0.396] | 0.413 | 0.505 | 0.406 | 283 | 85 |
 | page_image \| dense embeddinggemma-2/image/d256 | 0.320 [0.282, 0.362] | 0.394 | 0.430 | 0.294 | 283 | 67 |
 | fixed_tokens \| dense embeddinggemma-2/caption/d256 | 0.314 [0.274, 0.355] | 0.380 | 0.456 | 0.374 | 283 | 86 |
-| page_image \| dense embeddinggemma-2/text/d256 | 0.304 [0.214, 0.396] | 0.403 | 0.367 | 0.293 | 50 | 163 |
 | fixed_tokens \| dense embeddinggemma-2/text/d128 | 0.300 [0.260, 0.338] | 0.366 | 0.415 | 0.370 | 283 | 83 |
 | page_image \| dense embeddinggemma-2/caption/d128 | 0.300 [0.262, 0.336] | 0.368 | 0.414 | 0.270 | 283 | 77 |
-| page_image \| dense embeddinggemma-2/image/d256 | 0.294 [0.207, 0.389] | 0.373 | 0.387 | 0.288 | 50 | 159 |
 | page_image \| dense embeddinggemma-2/text/d128 | 0.289 [0.248, 0.326] | 0.357 | 0.396 | 0.264 | 283 | 73 |
 | fixed_tokens \| dense embeddinggemma-2/caption/d128 | 0.256 [0.221, 0.293] | 0.306 | 0.375 | 0.303 | 283 | 87 |
 | page_image \| dense embeddinggemma-2/image/d128 | 0.227 [0.193, 0.264] | 0.300 | 0.300 | 0.209 | 283 | 68 |
+
+Runs on query samples (20, 50, 60, 100 queries), ranked only against each other: a sample's score is not comparable with the full set's.
+
+| Pipeline | nDCG@10 [95% CI] | Evidence Recall@10 | MRR | Recall@Budget | Queries | Run |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| page_image \| bm25/text + d1-2b (text) | 0.448 [0.372, 0.528] | 0.482 | 0.574 | 0.401 | 100 | 131 |
+| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (text) | 0.411 [0.344, 0.488] | 0.449 | 0.557 | 0.383 | 100 | 129 |
+| page_image \| dense embeddinggemma-2/text/d768 + d1-2b (text) | 0.406 [0.339, 0.476] | 0.450 | 0.561 | 0.367 | 100 | 130 |
+| page_image \| bm25/text + d1-2b (image) | 0.468 [0.376, 0.556] | 0.528 | 0.600 | 0.452 | 60 | 142 |
+| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (image) | 0.430 [0.338, 0.521] | 0.461 | 0.596 | 0.380 | 60 | 140 |
+| page_image \| bm25/text | 0.385 [0.295, 0.475] | 0.486 | 0.471 | 0.369 | 60 | 141 |
+| page_image \| dense embeddinggemma-2/image/d768 | 0.357 [0.265, 0.450] | 0.414 | 0.445 | 0.300 | 60 | 139 |
+| page_image \| bm25/text + bge-reranker-v2-m3 (text) | 0.488 [0.378, 0.595] | 0.548 | 0.614 | 0.437 | 50 | 166 |
+| page_image \| dense embeddinggemma-2/image/d768 + bge-reranker-v2-m3 (text) | 0.433 [0.333, 0.536] | 0.477 | 0.594 | 0.383 | 50 | 158 |
+| page_image \| dense embeddinggemma-2/text/d768 + bge-reranker-v2-m3 (text) | 0.425 [0.328, 0.526] | 0.484 | 0.571 | 0.382 | 50 | 162 |
+| page_image \| dense embeddinggemma-2/text/d256 + bge-reranker-v2-m3 (text) | 0.416 [0.315, 0.516] | 0.477 | 0.527 | 0.392 | 50 | 164 |
+| page_image \| bm25/text | 0.405 [0.307, 0.510] | 0.509 | 0.483 | 0.397 | 50 | 165 |
+| page_image \| dense embeddinggemma-2/image/d256 + bge-reranker-v2-m3 (text) | 0.387 [0.287, 0.493] | 0.416 | 0.525 | 0.357 | 50 | 160 |
+| page_image \| dense embeddinggemma-2/text/d768 | 0.371 [0.274, 0.468] | 0.446 | 0.454 | 0.382 | 50 | 161 |
+| page_image \| dense embeddinggemma-2/image/d768 | 0.367 [0.267, 0.470] | 0.423 | 0.469 | 0.320 | 50 | 157 |
+| page_image \| dense embeddinggemma-2/text/d256 | 0.304 [0.214, 0.396] | 0.403 | 0.367 | 0.293 | 50 | 163 |
+| page_image \| dense embeddinggemma-2/image/d256 | 0.294 [0.207, 0.389] | 0.373 | 0.387 | 0.288 | 50 | 159 |
+| page_image \| bm25/text + d1-2b (text) | 0.579 [0.425, 0.739] | 0.598 | 0.776 | 0.510 | 20 | 186 |
+| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (text) | 0.461 [0.316, 0.609] | 0.504 | 0.647 | 0.402 | 20 | 182 |
+| page_image \| dense embeddinggemma-2/text/d768 + d1-2b (text) | 0.461 [0.314, 0.608] | 0.518 | 0.655 | 0.388 | 20 | 184 |
+| page_image \| dense embeddinggemma-2/image/d256 + d1-2b (text) | 0.439 [0.280, 0.609] | 0.426 | 0.689 | 0.369 | 20 | 183 |
+| page_image \| dense embeddinggemma-2/text/d256 + d1-2b (text) | 0.414 [0.264, 0.570] | 0.469 | 0.639 | 0.429 | 20 | 185 |
 
 ### vidore_v3_pharmaceuticals
 
 | Pipeline | nDCG@10 [95% CI] | Evidence Recall@10 | MRR | Recall@Budget | Queries | Run |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| page_image \| bm25/text + bge-reranker-v2-m3 (text) | 0.646 [0.561, 0.735] | 0.690 | 0.827 | 0.583 | 50 | 176 |
-| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (image) | 0.644 [0.562, 0.725] | 0.701 | 0.784 | 0.597 | 60 | 144 |
-| page_image \| dense embeddinggemma-2/image/d256 + bge-reranker-v2-m3 (text) | 0.643 [0.557, 0.733] | 0.710 | 0.791 | 0.572 | 50 | 170 |
-| page_image \| dense embeddinggemma-2/text/d256 + bge-reranker-v2-m3 (text) | 0.639 [0.553, 0.731] | 0.698 | 0.804 | 0.573 | 50 | 174 |
-| page_image \| dense embeddinggemma-2/image/d768 + bge-reranker-v2-m3 (text) | 0.636 [0.550, 0.724] | 0.697 | 0.795 | 0.570 | 50 | 168 |
-| page_image \| dense embeddinggemma-2/text/d768 + bge-reranker-v2-m3 (text) | 0.636 [0.548, 0.727] | 0.699 | 0.800 | 0.568 | 50 | 172 |
-| page_image \| bm25/text + d1-2b (image) | 0.632 [0.550, 0.712] | 0.700 | 0.753 | 0.582 | 60 | 146 |
-| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (text) | 0.617 [0.546, 0.681] | 0.693 | 0.731 | 0.578 | 100 | 132 |
-| page_image \| bm25/text + d1-2b (text) | 0.611 [0.539, 0.681] | 0.681 | 0.708 | 0.564 | 100 | 134 |
 | page_image \| dense embeddinggemma-2/text/d768 + bge-reranker-v2-m3 (text) | 0.601 [0.570, 0.636] | 0.664 | 0.738 | 0.531 | 364 | 96 |
 | page_image \| dense embeddinggemma-2/caption/d768 | 0.596 [0.563, 0.633] | 0.669 | 0.735 | 0.519 | 364 | 100 |
-| page_image \| dense embeddinggemma-2/text/d768 + d1-2b (text) | 0.596 [0.524, 0.665] | 0.660 | 0.711 | 0.556 | 100 | 133 |
 | page_image \| dense embeddinggemma-2/image/d768 + bge-reranker-v2-m3 (text) | 0.593 [0.562, 0.629] | 0.652 | 0.738 | 0.529 | 364 | 91 |
 | page_image \| bm25/text + bge-reranker-v2-m3 (text) | 0.591 [0.558, 0.628] | 0.647 | 0.725 | 0.535 | 364 | 104 |
-| page_image \| dense embeddinggemma-2/text/d768 | 0.589 [0.504, 0.679] | 0.695 | 0.716 | 0.510 | 50 | 171 |
 | page_image \| dense embeddinggemma-2/caption/d512 | 0.587 [0.555, 0.623] | 0.658 | 0.722 | 0.517 | 364 | 101 |
-| page_image \| dense embeddinggemma-2/image/d768 | 0.586 [0.502, 0.671] | 0.676 | 0.705 | 0.555 | 60 | 143 |
-| page_image \| bm25/text | 0.579 [0.501, 0.667] | 0.671 | 0.718 | 0.521 | 50 | 175 |
 | page_image \| dense embeddinggemma-2/caption/d256 | 0.576 [0.544, 0.613] | 0.648 | 0.711 | 0.500 | 364 | 102 |
 | fixed_tokens \| dense embeddinggemma-2/caption/d768 | 0.573 [0.539, 0.608] | 0.640 | 0.729 | 0.723 | 364 | 110 |
-| page_image \| dense embeddinggemma-2/image/d768 | 0.571 [0.486, 0.661] | 0.670 | 0.700 | 0.539 | 50 | 167 |
-| page_image \| bm25/text | 0.571 [0.491, 0.648] | 0.666 | 0.692 | 0.499 | 60 | 145 |
 | fixed_tokens \| dense embeddinggemma-2/caption/d512 | 0.567 [0.532, 0.603] | 0.638 | 0.716 | 0.716 | 364 | 111 |
-| page_image \| dense embeddinggemma-2/text/d256 | 0.565 [0.475, 0.662] | 0.631 | 0.721 | 0.514 | 50 | 173 |
 | fixed_tokens \| dense embeddinggemma-2/caption/d256 | 0.554 [0.521, 0.591] | 0.623 | 0.705 | 0.694 | 364 | 112 |
 | page_image \| dense embeddinggemma-2/text/d768 | 0.554 [0.521, 0.590] | 0.641 | 0.672 | 0.498 | 364 | 95 |
 | fixed_tokens \| dense embeddinggemma-2/text/d768 | 0.549 [0.515, 0.586] | 0.636 | 0.673 | 0.712 | 364 | 106 |
@@ -168,22 +162,43 @@ Relevance policy `page`; final stage (reranked when a reranker is part of the pi
 | page_image \| bm25/caption | 0.542 [0.508, 0.582] | 0.619 | 0.668 | 0.501 | 364 | 105 |
 | fixed_tokens \| bm25/text | 0.540 [0.506, 0.578] | 0.615 | 0.671 | 0.678 | 364 | 114 |
 | page_image \| dense embeddinggemma-2/text/d256 | 0.536 [0.501, 0.572] | 0.616 | 0.667 | 0.484 | 364 | 98 |
-| page_image \| dense embeddinggemma-2/image/d256 | 0.535 [0.447, 0.620] | 0.650 | 0.657 | 0.481 | 50 | 169 |
 | page_image \| dense embeddinggemma-2/image/d512 | 0.532 [0.498, 0.568] | 0.612 | 0.663 | 0.469 | 364 | 92 |
 | fixed_tokens \| dense embeddinggemma-2/text/d256 | 0.532 [0.498, 0.567] | 0.610 | 0.663 | 0.688 | 364 | 108 |
 | page_image \| dense embeddinggemma-2/image/d768 | 0.529 [0.494, 0.565] | 0.607 | 0.664 | 0.470 | 364 | 90 |
-| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (text) | 0.523 [0.388, 0.653] | 0.649 | 0.656 | 0.445 | 20 | 187 |
 | fixed_tokens \| bm25/caption | 0.520 [0.486, 0.558] | 0.594 | 0.666 | 0.663 | 364 | 115 |
-| page_image \| bm25/text + d1-2b (text) | 0.511 [0.371, 0.646] | 0.586 | 0.665 | 0.404 | 20 | 191 |
 | page_image \| dense embeddinggemma-2/caption/d128 | 0.510 [0.476, 0.548] | 0.581 | 0.648 | 0.459 | 364 | 103 |
-| page_image \| dense embeddinggemma-2/image/d256 + d1-2b (text) | 0.501 [0.361, 0.636] | 0.628 | 0.620 | 0.420 | 20 | 188 |
 | fixed_tokens \| dense embeddinggemma-2/caption/d128 | 0.493 [0.459, 0.533] | 0.565 | 0.642 | 0.639 | 364 | 113 |
 | page_image \| dense embeddinggemma-2/image/d256 | 0.493 [0.459, 0.529] | 0.569 | 0.634 | 0.449 | 364 | 93 |
-| page_image \| dense embeddinggemma-2/text/d768 + d1-2b (text) | 0.488 [0.336, 0.640] | 0.574 | 0.635 | 0.415 | 20 | 189 |
-| page_image \| dense embeddinggemma-2/text/d256 + d1-2b (text) | 0.488 [0.349, 0.618] | 0.572 | 0.660 | 0.417 | 20 | 190 |
 | page_image \| dense embeddinggemma-2/text/d128 | 0.466 [0.432, 0.503] | 0.547 | 0.596 | 0.431 | 364 | 99 |
 | fixed_tokens \| dense embeddinggemma-2/text/d128 | 0.460 [0.427, 0.498] | 0.545 | 0.586 | 0.625 | 364 | 109 |
 | page_image \| dense embeddinggemma-2/image/d128 | 0.389 [0.356, 0.425] | 0.466 | 0.511 | 0.359 | 364 | 94 |
+
+Runs on query samples (20, 50, 60, 100 queries), ranked only against each other: a sample's score is not comparable with the full set's.
+
+| Pipeline | nDCG@10 [95% CI] | Evidence Recall@10 | MRR | Recall@Budget | Queries | Run |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (text) | 0.617 [0.546, 0.681] | 0.693 | 0.731 | 0.578 | 100 | 132 |
+| page_image \| bm25/text + d1-2b (text) | 0.611 [0.539, 0.681] | 0.681 | 0.708 | 0.564 | 100 | 134 |
+| page_image \| dense embeddinggemma-2/text/d768 + d1-2b (text) | 0.596 [0.524, 0.665] | 0.660 | 0.711 | 0.556 | 100 | 133 |
+| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (image) | 0.644 [0.562, 0.725] | 0.701 | 0.784 | 0.597 | 60 | 144 |
+| page_image \| bm25/text + d1-2b (image) | 0.632 [0.550, 0.712] | 0.700 | 0.753 | 0.582 | 60 | 146 |
+| page_image \| dense embeddinggemma-2/image/d768 | 0.586 [0.502, 0.671] | 0.676 | 0.705 | 0.555 | 60 | 143 |
+| page_image \| bm25/text | 0.571 [0.491, 0.648] | 0.666 | 0.692 | 0.499 | 60 | 145 |
+| page_image \| bm25/text + bge-reranker-v2-m3 (text) | 0.646 [0.561, 0.735] | 0.690 | 0.827 | 0.583 | 50 | 176 |
+| page_image \| dense embeddinggemma-2/image/d256 + bge-reranker-v2-m3 (text) | 0.643 [0.557, 0.733] | 0.710 | 0.791 | 0.572 | 50 | 170 |
+| page_image \| dense embeddinggemma-2/text/d256 + bge-reranker-v2-m3 (text) | 0.639 [0.553, 0.731] | 0.698 | 0.804 | 0.573 | 50 | 174 |
+| page_image \| dense embeddinggemma-2/image/d768 + bge-reranker-v2-m3 (text) | 0.636 [0.550, 0.724] | 0.697 | 0.795 | 0.570 | 50 | 168 |
+| page_image \| dense embeddinggemma-2/text/d768 + bge-reranker-v2-m3 (text) | 0.636 [0.548, 0.727] | 0.699 | 0.800 | 0.568 | 50 | 172 |
+| page_image \| dense embeddinggemma-2/text/d768 | 0.589 [0.504, 0.679] | 0.695 | 0.716 | 0.510 | 50 | 171 |
+| page_image \| bm25/text | 0.579 [0.501, 0.667] | 0.671 | 0.718 | 0.521 | 50 | 175 |
+| page_image \| dense embeddinggemma-2/image/d768 | 0.571 [0.486, 0.661] | 0.670 | 0.700 | 0.539 | 50 | 167 |
+| page_image \| dense embeddinggemma-2/text/d256 | 0.565 [0.475, 0.662] | 0.631 | 0.721 | 0.514 | 50 | 173 |
+| page_image \| dense embeddinggemma-2/image/d256 | 0.535 [0.447, 0.620] | 0.650 | 0.657 | 0.481 | 50 | 169 |
+| page_image \| dense embeddinggemma-2/image/d768 + d1-2b (text) | 0.523 [0.388, 0.653] | 0.649 | 0.656 | 0.445 | 20 | 187 |
+| page_image \| bm25/text + d1-2b (text) | 0.511 [0.371, 0.646] | 0.586 | 0.665 | 0.404 | 20 | 191 |
+| page_image \| dense embeddinggemma-2/image/d256 + d1-2b (text) | 0.501 [0.361, 0.636] | 0.628 | 0.620 | 0.420 | 20 | 188 |
+| page_image \| dense embeddinggemma-2/text/d768 + d1-2b (text) | 0.488 [0.336, 0.640] | 0.574 | 0.635 | 0.415 | 20 | 189 |
+| page_image \| dense embeddinggemma-2/text/d256 + d1-2b (text) | 0.488 [0.349, 0.618] | 0.572 | 0.660 | 0.417 | 20 | 190 |
 
 ## Native image vs OCR text vs caption (embeddinggemma-2)
 
@@ -1019,8 +1034,8 @@ _No `query_type:*` tags on this dataset's queries._
 
 ## Provenance
 
-- Generated 2026-11-27 21:40 UTC by mmrag 0.1.0.dev0 from the database; 161 run(s); relevance policy `page`.
-- Code version (exporter): `0.1.0.dev0+nogit`; runs were produced with: `0.0.0+unknown+nogit`, `0.1.0.dev0+nogit`.
+- Generated 2026-12-16 00:21 UTC by mmrag 0.1.0.dev0 from the database; 161 run(s); relevance policy `page`.
+- Code version (exporter): `0.1.0.dev0+78b685699ccc.dirty`; runs were produced with: `0.0.0+unknown+nogit`, `0.1.0.dev0+nogit`.
 - Bundle format version 1, dataset contract version 1.
 
 **Datasets (pinned revisions)**

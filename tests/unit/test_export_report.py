@@ -197,7 +197,7 @@ def test_skipped_section_lists_reasons_and_unfinished_runs() -> None:
     assert "--plan" not in section
 
 
-def test_headline_shows_query_counts_and_breakdown_ranks_only_full_runs() -> None:
+def test_headline_ranks_full_runs_first_and_lists_samples_apart() -> None:
     # Run 2 scores higher but on a 20-query sample; run 1 covers the full 300 queries.
     runs = [run(1), run(2, dim=256)]
     tag = "query_type:numerical"
@@ -209,7 +209,11 @@ def test_headline_shows_query_counts_and_breakdown_ranks_only_full_runs() -> Non
     ]
     text = render_report(report_input(runs, metrics), OPTIONS)
     headline = text.split("## Headline")[1].split("## Native image")[0]
-    rows = [line for line in headline.splitlines() if line.startswith("| page_image")]
-    assert [r.strip("|").split("|")[-2].strip() for r in rows] == ["20", "300"]
+    main, samples = headline.split("Runs on query samples (20 queries)")
+    counts = [
+        [r.strip("|").split("|")[-2].strip() for r in part.splitlines() if r.startswith("| page_")]
+        for part in (main, samples)
+    ]
+    assert counts == [["300"], ["20"]]
     breakdown = text.split("## Breakdown by query type")[1].split("## Skipped")[0]
     assert "0.400 (n=120)" in breakdown and "(n=8)" not in breakdown

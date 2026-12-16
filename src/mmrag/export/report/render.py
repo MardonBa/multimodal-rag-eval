@@ -128,39 +128,71 @@ def _headline(ctx: _Ctx) -> str:
         f"Relevance policy `{ctx.opts.policy}`; final stage (reranked when a reranker is part "
         f"of the pipeline). nDCG@{k} with a 95% bootstrap CI over queries. Recall@Budget is "
         f"evidence recall within {ctx.opts.budget} tokens (an image chunk costs a fixed "
-        "number of tokens). Queries is how many queries the run scored: sampled runs score "
-        "fewer, so compare them only with runs on the same sample.",
+        "number of tokens). The main table ranks runs that scored the dataset's full query "
+        "set; runs on query samples (latency suites) are listed separately below it.",
     ]
     if not ctx.runs:
         return "\n".join([*lines, "", "_No runs._"])
+    header = [
+        "Pipeline",
+        f"nDCG@{k} [95% CI]",
+        f"Evidence Recall@{k}",
+        "MRR",
+        "Recall@Budget",
+        "Queries",
+        "Run",
+    ]
     for dataset, runs in _by_dataset(ctx.runs).items():
-        rows: list[list[Any]] = []
-        for run in sorted(runs, key=ctx.ndcg_value, reverse=True):
-            stage, rid = _final_stage(run), run["run_id"]
-            budget = ctx.metrics.budget(rid, stage, ctx.opts.budget)
-            rows.append(
-                [
-                    _pipeline(run),
-                    _cell(ctx.ndcg(run)),
-                    _cell(ctx.metrics.get(rid, stage, RECALL, k), ci=False),
-                    _cell(ctx.metrics.get(rid, stage, MRR), ci=False),
-                    _cell(ctx.metrics.get(rid, stage, BUDGET, budget), ci=False)
-                    + (f" (B={budget})" if budget not in (None, ctx.opts.budget) else ""),
-                    _n_queries(ctx.ndcg(run)),
-                    run["run_id"],
-                ]
-            )
-        header = [
-            "Pipeline",
-            f"nDCG@{k} [95% CI]",
-            f"Evidence Recall@{k}",
-            "MRR",
-            "Recall@Budget",
-            "Queries",
-            "Run",
-        ]
-        lines += ["", f"### {dataset}", "", _table(header, rows, "lrrrrrr")]
+        full, sampled = _split_full(ctx, runs)
+        lines += ["", f"### {dataset}", "", _table(header, _headline_rows(ctx, full), "lrrrrrr")]
+        if sampled:
+            sizes = ", ".join(str(n) for n in sorted({_n(ctx, r) for r in sampled}))
+            lines += [
+                "",
+                f"Runs on query samples ({sizes} "
+                "queries), ranked only against each other: a sample's score is not comparable "
+                "with the full set's.",
+                "",
+                _table(
+                    header,
+                    _headline_rows(
+                        ctx, sorted(sampled, key=lambda r: (-_n(ctx, r), -ctx.ndcg_value(r)))
+                    ),
+                    "lrrrrrr",
+                ),
+            ]
     return "\n".join(lines)
+
+
+def _n(ctx: _Ctx, run: Row) -> int:
+    return int((json_params(ctx.ndcg(run)) or {}).get("n") or 0)
+
+
+def _split_full(ctx: _Ctx, runs: Sequence[Row]) -> tuple[list[Row], list[Row]]:
+    """(runs on the dataset's largest scored query set, best first; runs on smaller samples)."""
+    most = max((_n(ctx, r) for r in runs), default=0)
+    full = sorted((r for r in runs if _n(ctx, r) == most), key=ctx.ndcg_value, reverse=True)
+    return full, [r for r in runs if _n(ctx, r) != most]
+
+
+def _headline_rows(ctx: _Ctx, runs: Sequence[Row]) -> list[list[Any]]:
+    k, rows = ctx.opts.k, []
+    for run in runs:
+        stage, rid = _final_stage(run), run["run_id"]
+        budget = ctx.metrics.budget(rid, stage, ctx.opts.budget)
+        rows.append(
+            [
+                _pipeline(run),
+                _cell(ctx.ndcg(run)),
+                _cell(ctx.metrics.get(rid, stage, RECALL, k), ci=False),
+                _cell(ctx.metrics.get(rid, stage, MRR), ci=False),
+                _cell(ctx.metrics.get(rid, stage, BUDGET, budget), ci=False)
+                + (f" (B={budget})" if budget not in (None, ctx.opts.budget) else ""),
+                _n_queries(ctx.ndcg(run)),
+                run["run_id"],
+            ]
+        )
+    return rows
 
 
 def _modality(ctx: _Ctx) -> str:
@@ -396,9 +428,7 @@ def _breakdown(ctx: _Ctx) -> str:
     ]
     wrote = False
     for dataset, runs in _by_dataset(ctx.runs).items():
-        sizes = {r["run_id"]: (json_params(ctx.ndcg(r)) or {}).get("n") or 0 for r in runs}
-        full = [r for r in runs if sizes[r["run_id"]] == max(sizes.values())]
-        top = sorted(full, key=ctx.ndcg_value, reverse=True)[: ctx.opts.breakdown_top]
+        top = _split_full(ctx, runs)[0][: ctx.opts.breakdown_top]
         tags = sorted(
             {
                 t
