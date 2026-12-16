@@ -1,14 +1,88 @@
 # mmrag: multimodal RAG eval
 
-A local, reproducible benchmark for **retrieval quality** and **latency** of multimodal RAG
-pipelines. It compares natively multimodal embedders (e.g. EmbeddingGemma 2) with text-proxy
-approaches (OCR / VLM captions + text embedders), plus chunkers, embedding dimensions, and
-rerankers (Jev, Liquid d1-2B, cross-encoders).
+A local, reproducible benchmark for **retrieval quality and latency** in multimodal RAG over
+document pages. Each pipeline is a chunker, a first-stage retriever (dense, BM25, or hybrid), and an
+optional reranker. Every pipeline is scored on the same queries with bootstrap confidence
+intervals. A web UI lets you inspect each query's retrieved pages next to the gold evidence.
 
-- **Design:** [`docs/DESIGN.md`](docs/DESIGN.md) covers architecture, data model, metrics, and the decisions log.
-- **Plan:** [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) covers milestones, workstreams, and exit criteria.
+It answers a practical question: **to search PDFs full of tables and charts, should you embed page
+images directly, or turn pages into text first (OCR, VLM captions), and is a reranker worth its
+latency?**
 
-> **Status:** M0 and M1 are complete and integrated (M2). The Phase 1 matrix is running; see `docs/IMPLEMENTATION.md` §5.
+![Run view: a ViDoRe finance query with gold evidence highlighted on the pages and the reranked results below](docs/img/run-view.png)
+
+## Findings
+
+191 scored runs over three [ViDoRe v3](https://huggingface.co/collections/vidore) corpora (finance,
+industrial, pharmaceuticals; 10,499 pages) and BEIR SciFact. EmbeddingGemma 2 at 768 dimensions,
+nDCG@10 on the full query sets, paired bootstrap for the differences. Full tables:
+[`reports/phase1.md`](reports/phase1.md), [`reports/phase2-hybrid.md`](reports/phase2-hybrid.md).
+
+| nDCG@10 | finance | industrial | pharma |
+|---|---:|---:|---:|
+| Dense, page image | .445 | .371 | .529 |
+| Dense, OCR text | .527 | .387 | .554 |
+| Dense, VLM caption | .543 | .403 | .596 |
+| BM25, OCR text | .467 | .428 | .543 |
+| **Hybrid (RRF), caption + BM25** | **.558** | **.464** | **.613** |
+| Hybrid, image + BM25, + bge-reranker-v2-m3 | .560 | .477 | .610 |
+| Dense, OCR text, + Liquid d1-2B reranker | **.614** | not run | not run |
+
+1. **Turning pages into text beats embedding the image.** With the same model, VLM captions beat
+   native image embeddings by 0.07 to 0.10 nDCG@10 on finance and pharma. Captions also beat OCR
+   text on all three corpora.
+2. **Hybrid retrieval is the cheapest large gain.** Fusing BM25 with dense retrieval (reciprocal rank
+   fusion) improved on the dense side in all 9 pairings, by up to +0.07 for image embeddings,
+   because BM25 catches the exact numbers and names that image embeddings miss.
+3. **A cross-encoder adds little on top of hybrid.** Hybrid on captions (about 50 ms per query on
+   an M3) matches the bge-reranker-v2-m3 pipelines on finance and pharma, which take 0.75 to 1.6 s
+   per query on an A10 GPU. Industrial is the exception, at +0.015 for the reranker.
+4. **An LLM reranker is the one thing that beats hybrid, at a price.** Liquid d1-2B on dense text
+   scored 0.614 on finance, 0.056 above hybrid on captions, at about 0.8 s per query on an L40S
+   (69 s on the M3). It was run on finance only and not yet on top of hybrid.
+5. **Rerankers can hurt.** On SciFact, where dense retrieval is already strong, both rerankers
+   lowered nDCG@10 (0.845 to 0.777 with bge-reranker-v2-m3, 0.789 with d1-2B).
+6. **Matryoshka truncation is cheap down to 512 dimensions.** 768 to 512 dimensions costs at most
+   0.018 nDCG@10 on the ViDoRe corpora; 128 dimensions costs 0.09 to 0.14.
+
+The VLM captions for all 10,499 pages are published as a dataset:
+[`bmardon/vidore-v3-page-captions`](https://huggingface.co/datasets/bmardon/vidore-v3-page-captions).
+
+## How it works
+
+```mermaid
+flowchart LR
+  DS["Datasets<br/>ViDoRe v3, BEIR,<br/>hand-labeled sets"] --> CH["Chunkers<br/>page image,<br/>fixed tokens"]
+  CH --> EN["Enrichment<br/>OCR text,<br/>VLM captions"]
+  EN --> IX["Indexes<br/>pgvector dense,<br/>BM25"]
+  IX --> RT["First stage<br/>dense, BM25,<br/>hybrid RRF"]
+  RT --> RR["Rerankers<br/>bge-reranker-v2-m3,<br/>Liquid d1-2B"]
+  RR --> SC["Scoring<br/>nDCG, recall, MRR,<br/>bootstrap CIs, latency"]
+  SC --> PG[("Postgres")]
+  PG --> UI["FastAPI + React UI,<br/>Markdown reports"]
+```
+
+- **Reproducible by construction.** Every artifact (chunk set, embedding set, index, run) is keyed
+  by a hash of its config and pinned model and dataset revisions. Re-running an experiment skips
+  everything that is already built. Runs are resumable, and determinism is tested.
+- **Statistics, not leaderboards.** Each metric has a 95% bootstrap interval over queries.
+  Comparisons use paired bootstrap on per-query deltas, so a gap that is just resampling noise is
+  reported as such.
+- **Latency is measured per stage** (embed, search, rerank) with warm-up excluded and the hardware
+  fingerprinted, and runs on different hardware are never ranked against each other.
+- **Runs anywhere.** Locally on Apple Silicon (MPS), or the GPU-heavy runs are sent to
+  [Modal](https://modal.com) and pulled back into the local database.
+- **Stack:** Python 3.12, PyTorch / Transformers, PostgreSQL 16 + pgvector, SQLAlchemy + Alembic,
+  FastAPI, React + TypeScript + Observable Plot, Typer CLI. About 22k lines of Python and 650 tests;
+  every model slot has a contract test kit and a deterministic fake, so tests never download models.
+
+Design and decisions: [`docs/DESIGN.md`](docs/DESIGN.md). Milestones and results log:
+[`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md).
+
+| | |
+|---|---|
+| ![Compare view: paired per-query nDCG@10 differences between two runs](docs/img/compare.png) | ![Dashboard: nDCG@10 with confidence intervals for every pipeline](docs/img/dashboard.png) |
+| **Compare** two runs query by query, with a bootstrap interval on the difference. | **Dashboard**: every pipeline per dataset, with confidence intervals. |
 
 ## Quickstart
 
@@ -44,8 +118,9 @@ Hybrid retrieval (RRF of dense + BM25) is `retrievers: [{hybrid: {k: 60, bm25_mo
 every dense embedder config with BM25 on the same chunk set and reuses both indexes
 (`experiments/phase2-hybrid.yaml`; schema in `src/mmrag/run/experiment.py`).
 
-`cp .env.example .env` to set optional API keys (OpenAI, Anthropic, Gemini, TypeSafe/Jev).
-Anything that needs a missing key is skipped with a message.
+`cp .env.example .env` to set optional API keys (OpenAI, Anthropic, Gemini, TypeSafe/Jev) for the
+API-backed embedders, captioners, and rerankers. Anything that needs a missing key is skipped with a
+message. The results above use local models only (the captions came from a CLI captioner).
 
 > **macOS:** Docker has no GPU access, so local models run on the host (MPS). Only Postgres runs
 > in Docker.
