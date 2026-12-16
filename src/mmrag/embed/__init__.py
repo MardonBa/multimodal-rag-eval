@@ -28,7 +28,7 @@ __all__ = [
 
 
 def get_embedder(slug: str, **params: Any) -> Embedder:
-    """Construct an embedder by registry slug (`embeddinggemma-2`, `openai-te3-*`, `fake`)."""
+    """Construct an embedder by registry slug (see `embed.specs` for the list)."""
     if slug == "embeddinggemma-2":
         from mmrag.embed.gemma import EmbeddingGemma2Embedder
 
@@ -37,6 +37,12 @@ def get_embedder(slug: str, **params: Any) -> Embedder:
         from mmrag.embed.openai_embedder import OpenAIEmbedder
 
         return OpenAIEmbedder("text-embedding-3-" + slug.rsplit("-", 1)[-1], **params)
+    from mmrag.embed.st_text import ST_MODELS
+
+    if slug in ST_MODELS:
+        from mmrag.embed.st_text import SentenceTransformerTextEmbedder
+
+        return SentenceTransformerTextEmbedder(slug, **params)
     if slug == "fake":
         return FakeEmbedder(**params)
     raise KeyError(f"unknown embedder {slug!r}")

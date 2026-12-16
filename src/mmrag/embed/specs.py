@@ -73,6 +73,31 @@ FAKE_SPEC = ModelSpec(
 )
 
 
+def _st_specs() -> tuple[ModelSpec, ...]:
+    from mmrag.embed.st_text import ST_MODELS
+
+    return tuple(
+        ModelSpec(
+            slug=m.slug,
+            role="embedder",
+            provider=m.model_id.split("/")[0].lower(),
+            model_id=m.model_id,
+            execution="local",
+            modalities=frozenset({"text"}),
+            revision=m.revision,
+            license=m.license,
+            capabilities={
+                "native_dim": m.dim,
+                "supported_dims": [m.dim],
+                "mrl": False,
+                "max_input_tokens": m.max_tokens,
+                "multi_vector": False,
+            },
+        )
+        for m in ST_MODELS.values()
+    )
+
+
 def register_specs() -> None:
-    for spec in (GEMMA_SPEC, *OPENAI_SPECS, FAKE_SPEC):
+    for spec in (GEMMA_SPEC, *OPENAI_SPECS, *_st_specs(), FAKE_SPEC):
         REGISTRY.register(spec, replace=True)

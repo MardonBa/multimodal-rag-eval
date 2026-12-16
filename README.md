@@ -47,6 +47,20 @@ nDCG@10 on the full query sets, paired bootstrap for the differences. Full table
 6. **Matryoshka truncation is cheap down to 512 dimensions.** 768 to 512 dimensions costs at most
    0.018 nDCG@10 on the ViDoRe corpora; 128 dimensions costs 0.09 to 0.14.
 
+**Checked against published scores.** Three text retrievers from the ViDoRe V3 paper
+([arXiv 2601.08620](https://arxiv.org/abs/2601.08620), Table 9) were run through the harness over
+the dataset's page Markdown. All nine published numbers fall inside our 95% intervals, and the
+model order on every corpus matches. Ours sit 0.02 to 0.03 below the paper in every cell, for all
+three models, which points to a shared input difference: the paper indexes its own NeMo extraction
+of the pages, not the Markdown shipped with the dataset.
+[`reports/vidore-anchor.md`](reports/vidore-anchor.md)
+
+| nDCG@10, ours / paper | finance | industrial | pharma |
+|---|---:|---:|---:|
+| Qwen3-Embedding-0.6B | .494 / .515 | .401 / .424 | .546 / .574 |
+| BGE-M3 | .417 / .439 | .363 / .390 | .521 / .547 |
+| BM25 | .467 / .499 | .428 / .456 | .543 / .569 |
+
 The VLM captions for all 10,499 pages are published as a dataset:
 [`bmardon/vidore-v3-page-captions`](https://huggingface.co/datasets/bmardon/vidore-v3-page-captions).
 

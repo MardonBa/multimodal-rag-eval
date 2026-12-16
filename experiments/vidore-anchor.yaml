@@ -1,0 +1,17 @@
+# Reproduction check against published ViDoRe V3 scores (arXiv 2601.08620, Table 9: English queries
+# on the English corpora, page Markdown for textual retrievers). Qwen3-Embedding-0.6B and BGE-M3 are
+# the paper's textual retrievers that run on a laptop. Paper nDCG@10 (finance / pharma / industrial):
+#   Qwen3-Embedding-0.6B  51.5 / 57.4 / 42.4
+#   BGE-M3                43.9 / 54.7 / 39.0
+# Same protocol as phase1-core: page_image chunks, the dataset's page Markdown as `text`, page policy.
+name: vidore-anchor
+datasets: [vidore_v3_finance_en, vidore_v3_industrial, vidore_v3_pharmaceuticals]
+chunkers: [page_image]
+embedders:
+  - {model: qwen3-embedding-0.6b, modes: [text], dims: [1024], params: {batch_size: 4, dtype: float32}}
+  - {model: bge-m3, modes: [text], dims: [1024], params: {batch_size: 4, dtype: float32}}
+retrievers: [dense]
+rerankers: [none]
+candidate_k: 20
+final_k: [1, 5, 10, 20]
+latency: {warmup: 5, repetitions: 1, concurrency: 1}
