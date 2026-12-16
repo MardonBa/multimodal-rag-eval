@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,9 @@ runner = CliRunner()
 
 def test_run_help_mentions_dry_run() -> None:
     res = runner.invoke(app, ["run", "--help"])
-    assert res.exit_code == 0 and "--dry-run" in res.output
+    # CI forces color, and Rich's escape codes can split the option name.
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", res.output)
+    assert res.exit_code == 0 and "--dry-run" in plain
 
 
 def test_run_rejects_a_bad_experiment_with_a_clear_message(tmp_path: Path) -> None:

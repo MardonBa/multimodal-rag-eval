@@ -1,5 +1,7 @@
 # mmrag: multimodal RAG eval
 
+[![ci](https://github.com/MardonBa/multimodal-rag-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/MardonBa/multimodal-rag-eval/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A local, reproducible benchmark for **retrieval quality and latency** in multimodal RAG over
 document pages. Each pipeline is a chunker, a first-stage retriever (dense, BM25, or hybrid), and an
 optional reranker. Every pipeline is scored on the same queries with bootstrap confidence
@@ -89,7 +91,7 @@ Design and decisions: [`docs/DESIGN.md`](docs/DESIGN.md). Milestones and results
 Requirements: Docker, [`uv`](https://docs.astral.sh/uv/), Python 3.12 (uv can install it).
 
 ```bash
-git clone <repo-url> && cd multimodal-rag-eval
+git clone https://github.com/MardonBa/multimodal-rag-eval.git && cd multimodal-rag-eval
 docker compose up -d --wait   # Postgres 16 + pgvector on localhost:54329
 uv sync                       # create .venv and install mmrag
 uv run mmrag db migrate       # create the schema
