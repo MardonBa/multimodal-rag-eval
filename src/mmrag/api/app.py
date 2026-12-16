@@ -227,6 +227,16 @@ def create_app(
     return app
 
 
+class _ImmutableStatic(StaticFiles):
+    """Vite names every built asset by its content hash, so it can be cached forever."""
+
+    async def get_response(self, path: str, scope: Any) -> Response:
+        response = await super().get_response(path, scope)
+        if response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 def _mount_ui(app: FastAPI, static_dir: Path | None) -> None:
     index = static_dir / "index.html" if static_dir else None
     if static_dir is None or index is None or not index.exists():
@@ -242,7 +252,7 @@ def _mount_ui(app: FastAPI, static_dir: Path | None) -> None:
         return
     assets = static_dir / "assets"
     if assets.exists():
-        app.mount("/assets", StaticFiles(directory=assets), name="assets")
+        app.mount("/assets", _ImmutableStatic(directory=assets), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str) -> Response:  # pyright: ignore[reportUnusedFunction]
@@ -251,7 +261,8 @@ def _mount_ui(app: FastAPI, static_dir: Path | None) -> None:
         candidate = (static_dir / path).resolve()
         if path and candidate.is_file() and static_dir.resolve() in candidate.parents:
             return FileResponse(candidate)
-        return FileResponse(index)  # client-side routes
+        # client-side routes: always revalidate, so a rebuilt UI shows up on the next load
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 
 def openapi_schema(app: FastAPI | None = None) -> dict[str, Any]:

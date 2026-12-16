@@ -14,14 +14,10 @@ import {
 import { Status } from "../components/Layout";
 import { PageImage } from "../components/PageImage";
 import { fmt, fmtMs, shortDataset } from "../format";
-import { ChunkModal, GOLD, chunkOverlays, goldOverlays, spanLabel } from "./RunView";
+import { ChunkModal, GoldTile, chunkOverlays, goldOverlays, spanLabel } from "./RunView";
+import { Pipeline, pipelineText } from "../components/Pipeline";
 
-/** "dense · embeddinggemma-2 image d768 → d1-2b (text)" */
-function pipelineLabel(p: PlaygroundPipeline) {
-  const first = p.retriever === "hybrid" ? `hybrid ${p.embedder ?? ""} ${p.mode ?? ""} d${p.dim ?? "?"} + bm25` : p.retriever === "dense" ? `${p.embedder ?? "dense"} ${p.mode ?? ""} d${p.dim ?? "?"}` : `${p.retriever} ${p.mode ?? ""}`;
-  const rr = p.reranker ? ` → ${p.reranker}${p.reranker_mode ? ` (${p.reranker_mode})` : ""}` : "";
-  return `${p.chunker ?? "?"} · ${first}${rr}`;
-}
+const pipelineLabel = (p: PlaygroundPipeline) => pipelineText(p);
 
 /** What the first query on a cold pipeline will load. */
 function coldParts(p: PlaygroundPipeline) {
@@ -72,7 +68,7 @@ export function PlaygroundView() {
     <>
       <h1>Playground</h1>
       <p className="subtitle">
-        Ask anything of a pipeline from a completed run. Nothing is written: these queries are not benchmark runs.
+        Run your own question through any pipeline you've benchmarked. Playground queries aren't saved and don't change any run.
       </p>
       <div className="split">
         <form className="card playground-form" onSubmit={submit}>
@@ -115,7 +111,7 @@ export function PlaygroundView() {
             <textarea
               rows={3}
               value={text}
-              placeholder="Type a question…"
+              placeholder="What was the operating margin in 2023?"
               onChange={(e) => {
                 setText(e.target.value);
                 setQueryId(null);
@@ -139,8 +135,8 @@ export function PlaygroundView() {
             </button>
           </div>
 
-          <h3 style={{ marginTop: 18 }}>Or pick a dataset query</h3>
-          <input type="search" placeholder="Filter queries…" value={pick} onChange={(e) => setPick(e.target.value)} style={{ width: "100%" }} />
+          <h3 style={{ marginTop: 20 }}>Or pick a dataset query</h3>
+          <input type="search" placeholder="Filter dataset queries" value={pick} onChange={(e) => setPick(e.target.value)} style={{ width: "100%" }} />
           <div className="query-list pick-list">
             <Status loading={options.isLoading} error={options.error} />
             {(options.data ?? []).map((q) => (
@@ -170,7 +166,11 @@ export function PlaygroundView() {
           {run.error && <div className="card error">{run.error instanceof Error ? run.error.message : "Query failed"}</div>}
           {run.data && !run.isPending && <Results d={run.data} />}
           {!run.data && !run.isPending && !run.error && (
-            <div className="empty">Pick a pipeline, type a query (or pick one from the dataset) and run it.</div>
+            <div className="empty">
+              <b>Choose a pipeline and ask it something.</b>
+              <br />
+              Type your own question, or pick a dataset query to see its gold evidence next to the results.
+            </div>
           )}
         </div>
       </div>
@@ -222,11 +222,13 @@ function Results({ d }: { d: PlaygroundResults }) {
   const hasGold = d.gold.length > 0;
   const nRelevant = shown.filter((c) => c.relevant).length;
   return (
-    <div className="grid" style={{ gap: 16 }}>
+    <div className="grid" style={{ gap: 22 }}>
       <div className="card">
-        <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>{d.query_text}</div>
+        <p className="query-title">{d.query_text}</p>
+        <div style={{ marginBottom: 8 }}>
+          <Pipeline p={d.pipeline} />
+        </div>
         <div style={{ marginBottom: 10 }}>
-          <span className="pill">{pipelineLabel(d.pipeline)}</span>
           {d.query ? (
             <>
               <span className="pill good">dataset query {d.query.external_id}</span>
@@ -237,7 +239,7 @@ function Results({ d }: { d: PlaygroundResults }) {
               )}
             </>
           ) : (
-            <span className="pill">free text: no gold</span>
+            <span className="pill">Free text, so there's no gold evidence to check against</span>
           )}
         </div>
         <TimingBar d={d} />
@@ -245,33 +247,33 @@ function Results({ d }: { d: PlaygroundResults }) {
 
       {hasGold && (
         <div>
-          <h3>Gold evidence ({d.gold.length})</h3>
+          <div className="section-head">
+            <h3>Gold evidence: {d.gold.length} page{d.gold.length === 1 ? "" : "s"}</h3>
+            <span className="legend">
+              <span><span className="swatch hi" />marked region</span>
+            </span>
+          </div>
           <div className="gold-strip">
             {d.gold.map((g, i) => (
-              <GoldCard key={i} g={g} />
+              <GoldTile key={i} g={g} />
             ))}
           </div>
         </div>
       )}
 
       <div>
-        <div className="toolbar" style={{ justifyContent: "space-between" }}>
-          <h3 style={{ margin: 0 }}>
+        <div className="section-head">
+          <h3>
             Top {shown.length}
-            {hasGold ? ` · ${nRelevant} relevant` : ""}
+            {hasGold ? `: ${nRelevant} relevant` : ""}
           </h3>
           <div className="legend">
-            {hasGold && (
-              <>
-                <span><span className="swatch" style={{ background: "var(--good)" }} />relevant</span>
-                <span><span className="swatch" style={{ background: GOLD }} />gold box</span>
-              </>
-            )}
+            {hasGold && <span><span className="swatch good" />relevant</span>}
             {d.rerank && (
-              <select value={stage} onChange={(e) => setStage(e.target.value as "rerank" | "retrieve")}>
-                <option value="rerank">After rerank</option>
-                <option value="retrieve">First stage</option>
-              </select>
+              <div className="seg" role="group" aria-label="Ranking stage">
+                <button aria-pressed={stage === "rerank"} onClick={() => setStage("rerank")}>After rerank</button>
+                <button aria-pressed={stage === "retrieve"} onClick={() => setStage("retrieve")}>First stage</button>
+              </div>
             )}
           </div>
         </div>
@@ -286,22 +288,6 @@ function Results({ d }: { d: PlaygroundResults }) {
         )}
       </div>
       {open && <ChunkModal c={open} gold={d.gold} onClose={() => setOpen(null)} />}
-    </div>
-  );
-}
-
-function GoldCard({ g }: { g: GoldItem }) {
-  return (
-    <div className="result" title={`${g.locator.document} p.${g.locator.page_no}`}>
-      <PageImage
-        width={320}
-        blob={g.page_image_blob}
-        overlays={g.locator.bboxes ? [{ boxes: g.locator.bboxes, color: GOLD }] : []}
-        label={`${g.locator.document} p.${g.locator.page_no ?? "–"}`}
-      />
-      <div className="foot">
-        {g.locator.document} · p.{g.locator.page_no} · grade {g.grade}
-      </div>
     </div>
   );
 }
@@ -321,12 +307,13 @@ function Movement({ c }: { c: PlaygroundChunk }) {
 function ResultCard({ c, gold, onOpen }: { c: PlaygroundChunk; gold: GoldItem[]; onOpen: () => void }) {
   const image = c.image_blob ?? c.page_image_blob;
   return (
-    <div className={`result ${c.relevant ? "relevant" : ""}`} onClick={onOpen}>
+    <button type="button" className={`result ${c.relevant ? "relevant" : ""}`} onClick={onOpen}>
       <div className="head">
-        <b>
-          #{c.rank} <Movement c={c} />
-        </b>
-        <span className="muted mono">{c.score != null ? c.score.toFixed(3) : ""}</span>
+        <span>
+          <span className="rank">{c.rank}</span> <Movement c={c} />
+          {c.relevant && <span className="tick">relevant</span>}
+        </span>
+        <span className="muted">{c.score != null ? c.score.toFixed(3) : ""}</span>
       </div>
       {c.modality === "text" && !c.image_blob && !c.page_image_blob ? (
         <div className="snippet">{c.text}</div>
@@ -337,6 +324,6 @@ function ResultCard({ c, gold, onOpen }: { c: PlaygroundChunk; gold: GoldItem[];
       <div className="foot" title={spanLabel(c.spans)}>
         {spanLabel(c.spans)}
       </div>
-    </div>
+    </button>
   );
 }

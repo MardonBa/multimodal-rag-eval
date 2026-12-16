@@ -535,6 +535,13 @@ run_metric = Table(
     _created_at(),
     CheckConstraint(_in("stage", ["retrieve", "rerank"]), name="stage"),
     Index("ix_run_metric_lookup", "run_id", "stage", "relevance_policy", "metric", "k"),
+    # Run-level rows only (query_id NULL): the UI's run list reads these for every run.
+    Index(
+        "ix_run_metric_aggregate",
+        "run_id",
+        "metric",
+        postgresql_where=text("query_id IS NULL"),
+    ),
 )
 
 ALL_TABLES: tuple[str, ...] = tuple(metadata.tables)

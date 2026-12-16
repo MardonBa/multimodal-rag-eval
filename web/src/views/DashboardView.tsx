@@ -1,9 +1,10 @@
 import * as Plot from "@observablehq/plot";
 import { useEffect, useMemo, useRef } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useExperiments, useRuns, type RunSummary } from "../api/client";
 import { Status } from "../components/Layout";
-import { firstStage, fmt, fmtCi, fmtMs, datasetKey, rerankLabel, shortDataset } from "../format";
+import { pipelineText } from "../components/Pipeline";
+import { fmt, fmtCi, fmtMs, datasetKey, shortDataset } from "../format";
 
 // Categorical slots 1-3 of the reference palette (validated all-pairs, both modes); fixed per
 // reranker so a filter never repaints a series. A 4th reranker (Jev) gets slot 4.
@@ -28,36 +29,42 @@ export function DashboardView() {
     }
     return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [runs.data]);
+  const scored = (runs.data?.items ?? []).filter((r) => r.ndcg10);
+  const present = new Set(scored.map((r) => r.reranker ?? "none"));
+  const chunkers = new Set(scored.map((r) => r.chunker));
+  const chunker = chunkers.size === 1 ? [...chunkers][0] : null;
 
   return (
     <>
-      <h1>Dashboard</h1>
+      <h1>How each pipeline ranks</h1>
       <p className="subtitle">
-        nDCG@10 per pipeline with its 95% bootstrap CI, final stage, page relevance policy. Click a dot to open the run.
+        nDCG@10 for every pipeline in an experiment, one chart per dataset. Lines show the 95% bootstrap interval; where
+        two lines overlap, the difference may be noise. Click a dot to open its run.
       </p>
       <div className="toolbar">
-        <select value={experiment} onChange={(e) => setParams({ experiment: e.target.value }, { replace: true })}>
+        <select value={experiment} onChange={(e) => setParams({ experiment: e.target.value }, { replace: true })} aria-label="Experiment">
           {experiments.data?.map((e) => (
             <option key={e.name} value={e.name}>
               {e.name} ({e.complete} runs)
             </option>
           ))}
         </select>
-        <Legend />
+        <Legend present={present} />
+        {chunker && <span className="count">All runs use {chunker} chunks.</span>}
       </div>
-      <Status loading={runs.isLoading} error={runs.error} empty={runs.isSuccess && byDataset.length === 0} />
+      <Status loading={runs.isLoading} error={runs.error} empty={runs.isSuccess && byDataset.length === 0 && "This experiment has no scored runs yet."} />
       {byDataset.map(([dataset, rs]) => (
-        <DatasetChart key={dataset} dataset={dataset} runs={rs} />
+        <DatasetChart key={dataset} dataset={dataset} runs={rs} hideChunker={!!chunker} />
       ))}
     </>
   );
 }
 
-function Legend() {
+function Legend({ present }: { present: Set<string> }) {
   const colors = isDark() ? DARK : LIGHT;
   return (
     <div className="legend">
-      {RERANKERS.slice(0, 3).map((r, i) => (
+      {RERANKERS.map((r, i) => present.has(r) && (
         <span key={r}>
           <span className="swatch" style={{ background: colors[i] }} />
           {r === "none" ? "no reranker" : r}
@@ -79,7 +86,7 @@ interface Row {
   run: RunSummary;
 }
 
-function DatasetChart({ dataset, runs }: { dataset: string; runs: RunSummary[] }) {
+function DatasetChart({ dataset, runs, hideChunker }: { dataset: string; runs: RunSummary[]; hideChunker: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const rows: Row[] = useMemo(
@@ -87,7 +94,7 @@ function DatasetChart({ dataset, runs }: { dataset: string; runs: RunSummary[] }
       runs
         .map((r) => ({
           id: r.id,
-          label: `${r.chunker} · ${firstStage(r)}${r.reranker ? ` → ${r.reranker}${r.reranker_mode === "image" ? " (img)" : ""}` : ""} · #${r.id}`,
+          label: `${(hideChunker ? pipelineText(r).split(" › ").slice(1).join(" › ") : pipelineText(r)).replace(/ › no reranker$/, "")}  #${r.id}`,
           reranker: r.reranker ?? "none",
           value: r.ndcg10!.value,
           lo: r.ndcg10!.ci_low ?? r.ndcg10!.value,
@@ -97,21 +104,30 @@ function DatasetChart({ dataset, runs }: { dataset: string; runs: RunSummary[] }
           run: r,
         }))
         .sort((a, b) => b.value - a.value),
-    [runs],
+    [runs, hideChunker],
   );
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const dark = isDark();
-    const ink = dark ? "#c3c2b7" : "#52514e";
+    const ink = dark ? "#8d97a5" : "#5b6675";
     const chart = Plot.plot({
       width: Math.max(640, el.clientWidth),
       height: 26 * rows.length + 40,
-      marginLeft: 420,
+      marginLeft: Math.min(520, 16 + 6.1 * Math.max(...rows.map((r) => r.label.length))),
       marginRight: 24,
-      style: { background: "transparent", color: ink, fontSize: "12px" },
-      x: { domain: [0, 1], grid: true, label: "nDCG@10 →", labelAnchor: "right" },
+      style: { background: "transparent", color: ink, fontSize: "12px", fontFamily: "var(--cond)" },
+      x: {
+        // Zoom to the data: intervals are what matter here, and they are a few hundredths wide.
+        domain: [
+          Math.max(0, Math.floor((Math.min(...rows.map((r) => r.lo)) - 0.02) * 20) / 20),
+          Math.min(1, Math.ceil((Math.max(...rows.map((r) => r.hi)) + 0.01) * 20) / 20),
+        ],
+        grid: true,
+        label: "nDCG@10 →",
+        labelAnchor: "right",
+      },
       y: { domain: rows.map((r) => r.label), label: null, tickSize: 0 },
       color: { domain: RERANKERS, range: dark ? DARK : LIGHT },
       marks: [
@@ -121,7 +137,7 @@ function DatasetChart({ dataset, runs }: { dataset: string; runs: RunSummary[] }
           x: "value",
           fill: "reranker",
           r: 4.5,
-          stroke: dark ? "#1a1a19" : "#fcfcfb",
+          stroke: dark ? "#171b21" : "#ffffff",
           strokeWidth: 2,
         }),
         Plot.tip(
@@ -130,7 +146,7 @@ function DatasetChart({ dataset, runs }: { dataset: string; runs: RunSummary[] }
             y: "label",
             x: "value",
             title: (d: Row) =>
-              `Run ${d.id}\n${d.label}\nnDCG@10 ${fmtCi(d.run.ndcg10)}\nqueries ${d.n ?? "?"} · p50 total ${fmtMs(d.p50)}`,
+              `Run ${d.id}\n${pipelineText(d.run)}\nnDCG@10 ${fmtCi(d.run.ndcg10)}\n${d.n ?? "?"} queries, median query time ${fmtMs(d.p50)}`,
           }),
         ),
       ],
@@ -145,14 +161,24 @@ function DatasetChart({ dataset, runs }: { dataset: string; runs: RunSummary[] }
 
   const best = rows[0];
   return (
-    <div className="card chart-card">
-      <div className="toolbar" style={{ justifyContent: "space-between", marginBottom: 4 }}>
-        <h2 style={{ margin: 0 }}>{shortDataset(dataset)}</h2>
-        <span className="count">
-          {rows.length} runs · best {fmt(best?.value)} ({best ? rerankLabel(best.run) : ""})
-        </span>
+    <section className="ds-section">
+      <div className="ds-head">
+        <div>
+          <h2>{shortDataset(dataset)}</h2>
+          <span className="count">
+            {rows.length} pipelines{best?.n ? `, ${best.n} queries` : ""}
+          </span>
+        </div>
+        {best && (
+          <div className="best">
+            <b>{fmt(best.value)}</b>
+            best: <Link to={`/runs/${best.id}`}>{pipelineText(best.run)}</Link>
+          </div>
+        )}
       </div>
-      <div ref={ref} style={{ cursor: "pointer" }} />
-    </div>
+      <div className="card chart-card">
+        <div ref={ref} style={{ cursor: "pointer" }} />
+      </div>
+    </section>
   );
 }

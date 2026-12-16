@@ -62,6 +62,10 @@ Browse runs and the results dashboard: per-dataset nDCG@10 with confidence inter
 
 **Playground** (`/playground`) runs your own query through the pipeline of any completed run: pick a dataset and a pipeline (chunker, retriever, embedder/mode/dim, reranker), type a question or pick a dataset query, and see the top pages or chunks with per-stage timings (embed, search, rerank, plus model load on the first query). When the text matches a dataset query exactly, its gold boxes and relevance marks are shown too. The playground uses the indexes those runs already built and writes nothing to the database. The first query on a pipeline loads its models, which can take a while; the server keeps one embedder and one reranker warm.
 
+**Compare** (`/compare`) puts two runs on the same queries side by side: the difference in nDCG@10 with a 95% bootstrap interval (so you can tell a real gap from noise), how many queries each run wins, every query's difference on one sorted chart, and the queries where they differ most. Tick two runs in **Runs**, or use the link on a run's page.
+
+After upgrading, run `uv run mmrag db migrate` once. Migration `0003` adds an index that keeps the runs list fast.
+
 To work on the frontend (needs Node 20+):
 
 ```bash

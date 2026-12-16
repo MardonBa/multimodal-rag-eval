@@ -442,7 +442,7 @@ function PageEditor({
           {editable ? (
             <BoxCanvas blob={d?.image_blob} boxes={item?.bboxes ?? []} onChange={onBoxes} />
           ) : (
-            <PageImage blob={d?.image_blob} overlays={item?.bboxes ? [{ boxes: item.bboxes, color: "var(--gold)" }] : []} />
+            <PageImage blob={d?.image_blob} overlays={item?.bboxes ? [{ boxes: item.bboxes, kind: "gold" }] : []} />
           )}
           <div>
             <button onClick={() => setShowText((v) => !v)}>{showText ? "Hide page text" : "Show page text (select a span)"}</button>

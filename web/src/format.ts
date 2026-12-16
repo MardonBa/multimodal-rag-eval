@@ -12,9 +12,16 @@ export const fmtMs = (ms: number | null | undefined) => {
 export const fmtCi = (m: MetricValue | null | undefined) =>
   m == null ? "—" : m.ci_low == null ? fmt(m.value) : `${fmt(m.value)} [${fmt(m.ci_low)}, ${fmt(m.ci_high)}]`;
 
-/** "dense · embeddinggemma-2 image d768" style first-stage label. */
-export const firstStage = (r: RunSummary) =>
-  r.retriever === "dense" ? `${r.embedder ?? "dense"} ${r.mode ?? ""} d${r.dim ?? "?"}` : `${r.retriever} ${r.mode ?? ""}`;
+/** First-stage label: "embeddinggemma-2 image d768", "bm25 text", "hybrid embeddinggemma-2 image d768 + bm25". */
+export const firstStage = (r: { retriever: string; embedder?: string | null; mode?: string | null; dim?: number | null; label?: string }) => {
+  const dense = `${r.embedder ?? "dense"} ${r.mode ?? ""} d${r.dim ?? "?"}`;
+  if (r.retriever === "dense") return dense;
+  if (r.retriever === "hybrid") {
+    const depth = r.label?.match(/hybrid\[depth=(\d+)\]/)?.[1];
+    return `hybrid ${dense} + bm25${depth ? ` (depth ${depth})` : ""}`;
+  }
+  return `${r.retriever} ${r.mode ?? ""}`.trim();
+};
 
 export const rerankLabel = (r: RunSummary) => (r.reranker ? `${r.reranker}${r.reranker_mode ? ` (${r.reranker_mode})` : ""}` : "none");
 

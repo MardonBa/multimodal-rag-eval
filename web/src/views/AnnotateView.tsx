@@ -38,7 +38,7 @@ export function AnnotateView() {
         <div>
           <h2 style={{ marginTop: 0 }}>Your query sets</h2>
           <Status loading={datasets.isLoading} error={datasets.error} />
-          {datasets.isSuccess && mine.length === 0 && <div className="card muted">No hand-labeled sets yet. Create one →</div>}
+          {datasets.isSuccess && mine.length === 0 && <div className="card muted">You have no hand-labeled sets yet. Create one with the form on the right.</div>}
           {mine.length > 0 && <SetTable sets={mine} onOpen={(id) => navigate(`/annotate/${id}`)} />}
           <h2>Benchmark query sets</h2>
           <SetTable sets={sets.filter((s) => !s.editable)} />

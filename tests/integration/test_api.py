@@ -118,5 +118,9 @@ def test_ui_fallback_and_spa_routes(env: Env, tmp_path: Path) -> None:
     assert ui.get("/").text == "<div id=root></div>"
     assert ui.get("/runs/12").text == "<div id=root></div>"  # client-side route
     assert ui.get("/assets/app.js").text == "console.log(1)"
+    # the shell always revalidates (so a rebuilt UI shows up); hashed assets cache forever
+    assert ui.get("/runs/12").headers["cache-control"] == "no-cache"
+    assert "immutable" in ui.get("/assets/app.js").headers["cache-control"]
+    assert "cache-control" not in ui.get("/assets/missing.js").headers
     assert ui.get("/api/nope").status_code == 404
     assert ui.get("/../pyproject.toml").text == "<div id=root></div>"

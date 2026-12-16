@@ -2,10 +2,12 @@ import { blobUrl } from "../api/client";
 
 export interface Overlay {
   boxes: number[][]; // normalized [x0, y0, x1, y1]
-  color: string;
+  /** gold: a highlighter swipe (gold evidence); chunk: a dashed outline (the retrieved region). */
+  kind: "gold" | "chunk";
 }
 
-/** A page image with normalized boxes drawn over it (gold evidence, chunk regions). */
+/** A page image with normalized boxes drawn over it. Thumbnails reserve a 3:4 box until the
+ * image loads (CSS `aspect-ratio: auto 3 / 4`), then take the page's real proportions. */
 export function PageImage({
   blob,
   overlays = [],
@@ -18,30 +20,46 @@ export function PageImage({
   /** Request a downscaled image (thumbnails); full size when omitted. */
   width?: number;
 }) {
-  if (!blob) return <div className="page"><div className="placeholder">{label ?? "no page image"}</div></div>;
+  const thumb = width != null;
+  if (!blob)
+    return (
+      <div className={`page ${thumb ? "thumb" : ""}`}>
+        <div className="placeholder">{label ?? "No page image"}</div>
+      </div>
+    );
   return (
-    <div className="page">
-      <img src={blobUrl(blob, width)} alt={label ?? "page"} loading="lazy" />
-      {overlays.length > 0 && (
-        <svg viewBox="0 0 1 1" preserveAspectRatio="none">
-          {overlays.flatMap((o, i) =>
-            o.boxes.map(([x0, y0, x1, y1], j) => (
-              <rect
-                key={`${i}-${j}`}
-                x={x0}
-                y={y0}
-                width={x1 - x0}
-                height={y1 - y0}
-                fill={o.color}
-                fillOpacity={0.12}
-                stroke={o.color}
-                strokeWidth={2}
-                vectorEffect="non-scaling-stroke"
-              />
-            )),
-          )}
-        </svg>
-      )}
+    <div className={`page ${thumb ? "thumb" : ""}`}>
+      <img src={blobUrl(blob, width)} alt={label ?? "page"} loading="lazy" decoding="async" />
+      {overlays.length > 0 && <Boxes overlays={overlays} />}
     </div>
+  );
+}
+
+function Rects({ overlays }: { overlays: Overlay[] }) {
+  return (
+    <>
+      {overlays.flatMap((o, i) =>
+        o.boxes.map(([x0, y0, x1, y1], j) => (
+          <rect
+            key={`${i}-${j}`}
+            className={o.kind}
+            x={x0}
+            y={y0}
+            width={Math.max(x1 - x0, 0.004)}
+            height={Math.max(y1 - y0, 0.004)}
+            strokeWidth={1.5}
+            vectorEffect="non-scaling-stroke"
+          />
+        )),
+      )}
+    </>
+  );
+}
+
+function Boxes({ overlays }: { overlays: Overlay[] }) {
+  return (
+    <svg viewBox="0 0 1 1" preserveAspectRatio="none">
+      <Rects overlays={overlays} />
+    </svg>
   );
 }
